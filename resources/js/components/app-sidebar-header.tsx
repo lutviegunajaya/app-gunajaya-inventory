@@ -1,14 +1,43 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
+import { type BreadcrumbItem as BreadcrumbItemType, type SharedData } from '@/types';
+import { usePage } from '@inertiajs/react';
+import { Store } from 'lucide-react';
 
 export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbItemType[] }) {
+    const { auth } = usePage<SharedData>().props;
+    const user = auth?.user;
+    const assignedStores = user?.assigned_stores ?? [];
+
     return (
-        <header className="border-sidebar-border/50 flex h-16 shrink-0 items-center gap-2 border-b px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
-            <div className="flex items-center gap-2">
-                <SidebarTrigger className="-ml-1" />
-                <Breadcrumbs breadcrumbs={breadcrumbs} />
+        <header className="border-sidebar-border/50 flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+                <SidebarTrigger className="-ml-1 shrink-0" />
+                {breadcrumbs.length > 0 && <Breadcrumbs breadcrumbs={breadcrumbs} />}
             </div>
+
+            {user && (
+                <div className="flex shrink-0 items-center gap-2">
+                    {(user.role === 'cs' || user.role === 'operator_iklan') && (
+                        <div className="hidden items-center gap-1.5 text-xs sm:flex">
+                            <Store className="text-muted-foreground h-3.5 w-3.5" />
+                            {assignedStores.length > 0 ? (
+                                <span className="text-muted-foreground max-w-[260px] truncate" title={assignedStores.map((s) => s.name).join(', ')}>
+                                    {assignedStores.length} toko: {assignedStores.map((s) => s.name).join(', ')}
+                                </span>
+                            ) : (
+                                <Badge variant="destructive" className="text-xs">
+                                    Belum ada toko
+                                </Badge>
+                            )}
+                        </div>
+                    )}
+                    <Badge variant="outline" className="hidden text-xs sm:inline-flex">
+                        {user.role_label}
+                    </Badge>
+                </div>
+            )}
         </header>
     );
 }

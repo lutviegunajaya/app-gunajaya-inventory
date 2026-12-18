@@ -1,5 +1,13 @@
 import { LucideIcon } from 'lucide-react';
 
+export type UserRole = 'admin' | 'cs' | 'gudang' | 'operator_iklan';
+
+export interface AssignedStore {
+    id: number;
+    name: string;
+    platform: 'shopee' | 'tiktok_shop' | 'other' | string;
+}
+
 export interface Auth {
     user: User;
 }
@@ -21,20 +29,32 @@ export interface NavItem {
     isActive?: boolean;
 }
 
+export interface FlashMessages {
+    success?: string | null;
+    error?: string | null;
+    warning?: string | null;
+}
+
 export interface SharedData {
     name: string;
-    quote: { message: string; author: string };
     auth: Auth;
+    flash?: FlashMessages;
     [key: string]: unknown;
 }
 
 export interface User {
     id: number;
     name: string;
-    email: string;
+    username: string;
+    email: string | null;
+    role: UserRole;
+    role_label: string;
+    is_active: boolean;
+    must_change_password: boolean;
+    assigned_stores?: AssignedStore[];
     avatar?: string;
-    email_verified_at: string | null;
-    created_at: string;
-    updated_at: string;
-    [key: string]: unknown; // This allows for additional properties...
+    email_verified_at?: string | null;
+    created_at?: string;
+    updated_at?: string;
+    [key: string]: unknown;
 }

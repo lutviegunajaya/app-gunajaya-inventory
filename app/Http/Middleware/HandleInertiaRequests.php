@@ -36,15 +36,45 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
+        $user = $request->user();
 
-        return array_merge(parent::share($request), [
+        $assignedStores = [];
+        if ($user !== null && ($user->isCs() || $user->isOperatorIklan())) {
+            $assignedStores = $user->stores()
+                ->wherePivot('role_context', $user->role)
+                ->where('stores.is_active', true)
+                ->select('stores.id', 'stores.name', 'stores.platform')
+                ->orderBy('stores.name')
+                ->get()
+                ->map(fn ($store) => [
+                    'id' => $store->id,
+                    'name' => $store->name,
+                    'platform' => $store->platform,
+                ])
+                ->all();
+        }
+
+        return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user !== null ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'username' => $user->username,
+                    'email' => $user->email,
+                    'role' => $user->role,
+                    'role_label' => $user->roleLabel(),
+                    'is_active' => $user->is_active,
+                    'must_change_password' => $user->must_change_password,
+                    'assigned_stores' => $assignedStores,
+                ] : null,
             ],
-        ]);
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+                'warning' => fn () => $request->session()->get('warning'),
+            ],
+        ];
     }
 }

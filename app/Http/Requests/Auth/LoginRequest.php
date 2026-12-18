@@ -2,15 +2,21 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    public const MAX_ATTEMPTS = 5;
+
+    public const LOCKOUT_MINUTES = 15;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -27,7 +33,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'username' => ['required', 'string'],
             'password' => ['required', 'string'],
         ];
     }
@@ -41,15 +47,91 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+        $username = trim((string) $this->input('username'));
+        $password = (string) $this->input('password');
+
+        /** @var User|null $user */
+        $user = User::where('username', $username)->first();
+
+        if ($user !== null) {
+            if (! $user->is_active) {
+                throw ValidationException::withMessages([
+                    'username' => 'Akun Anda tidak aktif. Silakan hubungi Admin.',
+                ]);
+            }
+
+            if ($user->locked_until !== null && $user->locked_until->isFuture()) {
+                $minutes = max(1, (int) ceil(now()->diffInSeconds($user->locked_until) / 60));
+
+                throw ValidationException::withMessages([
+                    'username' => "Akun terkunci karena 5 kali percobaan gagal. Coba lagi dalam {$minutes} menit.",
+                ]);
+            }
+
+            // Reset stale lock if lockout window has already expired
+            if ($user->locked_until !== null && $user->locked_until->isPast()) {
+                $user->forceFill([
+                    'failed_login_attempts' => 0,
+                    'locked_until' => null,
+                ])->save();
+            }
+
+            if (! Hash::check($password, $user->password)) {
+                $attempts = $user->failed_login_attempts + 1;
+                $remaining = self::MAX_ATTEMPTS - $attempts;
+
+                if ($attempts >= self::MAX_ATTEMPTS) {
+                    $user->forceFill([
+                        'failed_login_attempts' => $attempts,
+                        'locked_until' => now()->addMinutes(self::LOCKOUT_MINUTES),
+                    ])->save();
+
+                    RateLimiter::hit($this->throttleKey(), self::LOCKOUT_MINUTES * 60);
+                    event(new Lockout($this));
+
+                    throw ValidationException::withMessages([
+                        'username' => 'Terlalu banyak percobaan gagal (5 kali). Akun dikunci selama 15 menit.',
+                    ]);
+                }
+
+                $user->forceFill([
+                    'failed_login_attempts' => $attempts,
+                ])->save();
+
+                RateLimiter::hit($this->throttleKey(), self::LOCKOUT_MINUTES * 60);
+
+                throw ValidationException::withMessages([
+                    'username' => "Username atau password salah. Sisa percobaan: {$remaining} kali sebelum akun dikunci 15 menit.",
+                ]);
+            }
+
+            $user->forceFill([
+                'failed_login_attempts' => 0,
+                'locked_until' => null,
+            ])->save();
+
+            Auth::login($user, $this->boolean('remember'));
+            RateLimiter::clear($this->throttleKey());
+
+            return;
+        }
+
+        // Unknown username: track via RateLimiter to prevent brute-force enumeration
+        RateLimiter::hit($this->throttleKey(), self::LOCKOUT_MINUTES * 60);
+        $attempts = RateLimiter::attempts($this->throttleKey());
+        $remaining = max(0, self::MAX_ATTEMPTS - $attempts);
+
+        if ($remaining === 0) {
+            event(new Lockout($this));
 
             throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
+                'username' => 'Terlalu banyak percobaan gagal (5 kali). Silakan coba lagi dalam 15 menit.',
             ]);
         }
 
-        RateLimiter::clear($this->throttleKey());
+        throw ValidationException::withMessages([
+            'username' => "Username atau password salah. Sisa percobaan: {$remaining} kali sebelum dikunci 15 menit.",
+        ]);
     }
 
     /**
@@ -59,19 +141,17 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
             return;
         }
 
         event(new Lockout($this));
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
+        $minutes = max(1, (int) ceil($seconds / 60));
 
         throw ValidationException::withMessages([
-            'email' => __('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'username' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$minutes} menit.",
         ]);
     }
 
@@ -80,6 +160,6 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return Str::transliterate(Str::lower(trim((string) $this->string('username'))).'|'.$this->ip());
     }
 }

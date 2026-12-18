@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -83,5 +84,71 @@ class User extends Authenticatable
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);
+    }
+
+    public function hasRole(string|Role ...$roles): bool
+    {
+        $allowed = array_map(
+            static fn (string|Role $role): string => $role instanceof Role ? $role->value : $role,
+            $roles,
+        );
+
+        return in_array($this->role, $allowed, true);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === Role::Admin->value;
+    }
+
+    public function isCs(): bool
+    {
+        return $this->role === Role::Cs->value;
+    }
+
+    public function isGudang(): bool
+    {
+        return $this->role === Role::Gudang->value;
+    }
+
+    public function isOperatorIklan(): bool
+    {
+        return $this->role === Role::OperatorIklan->value;
+    }
+
+    public function roleLabel(): string
+    {
+        return Role::tryFrom($this->role)?->label() ?? $this->role;
+    }
+
+    /**
+     * Get store IDs accessible by this user based on role and user_stores relation.
+     *
+     * @return list<int>
+     */
+    public function accessibleStoreIds(): array
+    {
+        if ($this->isAdmin() || $this->isGudang()) {
+            return Store::query()->where('is_active', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return $this->userStores()
+            ->where('role_context', $this->role)
+            ->whereHas('store', fn ($q) => $q->where('is_active', true))
+            ->pluck('store_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    public function canAccessStore(int $storeId): bool
+    {
+        if ($this->isAdmin() || $this->isGudang()) {
+            return true;
+        }
+
+        return $this->userStores()
+            ->where('store_id', $storeId)
+            ->where('role_context', $this->role)
+            ->exists();
     }
 }

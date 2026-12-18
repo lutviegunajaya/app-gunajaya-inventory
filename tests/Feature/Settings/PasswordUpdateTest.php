@@ -20,15 +20,15 @@ class PasswordUpdateTest extends TestCase
             ->from('/settings/password')
             ->put('/settings/password', [
                 'current_password' => 'password',
-                'password' => 'new-password',
-                'password_confirmation' => 'new-password',
+                'password' => 'NewPass123',
+                'password_confirmation' => 'NewPass123',
             ]);
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/settings/password');
+            ->assertRedirect(route('dashboard', absolute: false));
 
-        $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertTrue(Hash::check('NewPass123', $user->refresh()->password));
     }
 
     public function test_correct_password_must_be_provided_to_update_password()
