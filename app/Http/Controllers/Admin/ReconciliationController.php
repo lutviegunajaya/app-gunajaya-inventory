@@ -5,8 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReconcileSaveRequest;
 use App\Http\Requests\Admin\ReconcileUploadRequest;
+use App\Jobs\ProcessReconciliationImportJob;
+use App\Models\DataTransfer;
 use App\Models\Reconciliation;
 use App\Services\ReconciliationService;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,15 +54,33 @@ class ReconciliationController extends Controller
         $file = $request->file('file');
         $extension = strtolower($file->getClientOriginalExtension());
         $originalName = $file->getClientOriginalName();
+        $platform = $request->validated('platform');
 
-        $result = $this->reconciliationService->processUpload(
-            $file->getRealPath(),
+        $storedName = 'reconcile_' . Str::uuid() . '.' . $extension;
+        $storedPath = Storage::disk('local')->putFileAs('imports', $file, $storedName);
+
+        $transfer = DataTransfer::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => DataTransfer::TYPE_RECONCILIATION_IMPORT,
+            'status' => DataTransfer::STATUS_PENDING,
+            'file_path' => $storedPath,
+            'meta' => [
+                'filename' => $originalName,
+                'platform' => $platform,
+            ],
+        ]);
+
+        ProcessReconciliationImportJob::dispatch(
+            $transfer->id,
             $extension,
             $originalName,
-            $request->validated('platform')
+            $platform
         );
 
-        return response()->json($result);
+        return response()->json([
+            'data_transfer_id' => $transfer->id,
+            'status' => $transfer->status,
+        ], 202);
     }
 
     public function store(ReconcileSaveRequest $request): RedirectResponse

@@ -15,6 +15,7 @@ use App\Http\Controllers\CS\BulkStatusController;
 use App\Http\Controllers\CS\OrderController;
 use App\Http\Controllers\CS\StoreReportController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DataTransferController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\Warehouse\HandoverController;
@@ -34,6 +35,12 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     // Modul 10: Dashboard & Laporan Awal (Layar 8, 14, 15, 19, 20)
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::middleware('role:admin')->get('dashboard/ekspor', [DashboardController::class, 'export'])->name('dashboard.export');
+
+    Route::prefix('data-transfers')->name('data-transfers.')->group(function () {
+        Route::get('/', [DataTransferController::class, 'index'])->name('index');
+        Route::get('{dataTransfer}', [DataTransferController::class, 'show'])->name('show');
+        Route::get('{dataTransfer}/download', [DataTransferController::class, 'download'])->name('download');
+    });
 
     // Modul 3: Master Produk & Katalog (Layar 10, 16, 24)
     Route::middleware('role:admin,cs,gudang')->prefix('produk')->name('products.')->group(function () {
@@ -110,6 +117,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     // Modul 8: Penjualan, Rincian Order, Ubah Status Massal, Order Peringatan & Koreksi Order
     Route::middleware('role:admin,cs')->prefix('penjualan')->name('sales.')->group(function () {
         Route::get('/', [SalesController::class, 'index'])->name('index');
+        Route::get('ekspor', [SalesController::class, 'export'])->name('export');
         Route::get('ubah-status-massal', [BulkStatusController::class, 'index'])->name('bulk-status.index');
         Route::get('ubah-status-massal/template', [BulkStatusController::class, 'downloadTemplate'])->name('bulk-status.template');
         Route::post('ubah-status-massal/pratinjau', [BulkStatusController::class, 'preview'])->name('bulk-status.preview');

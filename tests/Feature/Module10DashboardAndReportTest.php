@@ -417,7 +417,7 @@ class Module10DashboardAndReportTest extends TestCase
         // Export Excel logs to audit_logs
         $this->actingAs($this->admin)
             ->get('/laporan/keuangan/ekspor?format=xlsx')
-            ->assertOk();
+            ->assertStatus(202);
 
         $this->assertDatabaseHas('audit_logs', [
             'user_id' => $this->admin->id,

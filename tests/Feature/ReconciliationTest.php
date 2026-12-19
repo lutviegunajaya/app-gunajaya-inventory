@@ -112,14 +112,18 @@ class ReconciliationTest extends TestCase
             'file' => $file,
         ]);
 
-        $response->assertOk()
-            ->assertJsonPath('summary.total_rows', 4)
-            ->assertJsonPath('summary.matched_count', 1)
-            ->assertJsonPath('summary.mismatch_count', 1)
-            ->assertJsonPath('summary.held_return_count', 1)
-            ->assertJsonPath('summary.missing_in_app_count', 1);
+        $response->assertStatus(202)
+            ->assertJsonStructure(['data_transfer_id', 'status']);
 
-        $payload = $response->json();
+        $transfer = \App\Models\DataTransfer::query()->findOrFail($response->json('data_transfer_id'));
+        $result = $transfer->meta['result'] ?? [];
+        $this->assertSame(4, $result['summary']['total_rows'] ?? null);
+        $this->assertSame(1, $result['summary']['matched_count'] ?? null);
+        $this->assertSame(1, $result['summary']['mismatch_count'] ?? null);
+        $this->assertSame(1, $result['summary']['held_return_count'] ?? null);
+        $this->assertSame(1, $result['summary']['missing_in_app_count'] ?? null);
+
+        $payload = $result;
 
         $saveResponse = $this->actingAs($admin)->post('/rekonsiliasi/simpan', $payload);
         $saveResponse->assertRedirect();

@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CS\BulkUpdateOrderStatusRequest;
 use App\Http\Requests\CS\MarkReturnRequest;
 use App\Http\Requests\CS\UpdateOrderStatusRequest;
+use App\Jobs\ExportSalesJob;
 use App\Models\AppSetting;
 use App\Models\Courier;
+use App\Models\DataTransfer;
 use App\Models\Order;
 use App\Models\Store;
 use App\Services\SalesService;
@@ -22,6 +24,25 @@ class SalesController extends Controller
     public function __construct(
         private SalesService $salesService
     ) {}
+
+    public function export(Request $request): JsonResponse
+    {
+        $filters = $request->only(['status', 'store_id', 'date_from', 'date_to', 'search']);
+
+        $transfer = DataTransfer::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => DataTransfer::TYPE_SALES_EXPORT,
+            'status' => DataTransfer::STATUS_PENDING,
+            'meta' => ['filters' => $filters],
+        ]);
+
+        ExportSalesJob::dispatch($transfer->id, $filters);
+
+        return response()->json([
+            'data_transfer_id' => $transfer->id,
+            'status' => $transfer->status,
+        ], 202);
+    }
 
     public function index(Request $request): Response
     {

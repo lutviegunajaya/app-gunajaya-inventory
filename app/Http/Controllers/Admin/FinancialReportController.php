@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Report\FinancialAuditFilterRequest;
+use App\Jobs\ExportFinancialReportJob;
+use App\Models\DataTransfer;
 use App\Services\ReportService;
-use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Http\JsonResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,15 +28,25 @@ class FinancialReportController extends Controller
         );
     }
 
-    public function export(FinancialAuditFilterRequest $request): HttpResponse
+    public function export(FinancialAuditFilterRequest $request): JsonResponse
     {
         $validated = $request->validated();
         $format = $validated['format'] ?? 'xlsx';
-        $file = $this->reportService->exportAdminFinancialReport($validated, $format, $request->user());
 
-        return response($file['content'], 200, [
-            'Content-Type' => $file['content_type'],
-            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+        $transfer = DataTransfer::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => DataTransfer::TYPE_REPORT_EXPORT,
+            'status' => DataTransfer::STATUS_PENDING,
+            'meta' => [
+                'format' => $format,
+            ],
         ]);
+
+        ExportFinancialReportJob::dispatch($transfer->id, $validated, $format);
+
+        return response()->json([
+            'data_transfer_id' => $transfer->id,
+            'status' => $transfer->status,
+        ], 202);
     }
 }
