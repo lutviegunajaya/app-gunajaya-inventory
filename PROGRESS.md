@@ -65,13 +65,13 @@
 ## FASE 2 — Iklan Nyata, Retur Lengkap, Opname & Rekonsiliasi
 
 ### 2.1 Biaya Iklan Nyata & Operator Iklan
-- [ ] **Layar 9 — Iklan (Admin & Operator):** Daftar harian per toko, pagu budget, ROAS Real, rekomendasi otomatis (`Scale Up`, `Pertahankan`, `Cut Loss`), peringatan otomatis (rugi 2 hari, CPC >50%, retur >10%, stok <5 hari)
-- [ ] **Layar 43 — Input Manual Spend dengan Tanggal Iklan:** Pilih `tanggal_iklan` terpisah dari `tanggal_input`, pratinjau dampak proporsional omzet, sinkronisasi otomatis ke order tanggal tersebut, defisit murni jika tanpa penjualan
-- [ ] **Layar 36 — Impor CSV Spend (Operator Iklan):** Validasi toko milik operator, timpa dengan konfirmasi, hitung ulang order
-- [ ] **Layar 41 — Rincian Order Tersinkron (Pop up CS):** Tampilkan potongan biaya iklan proporsional & label "spend iklan tgl xx tersinkron" + evaluasi ulang ambang 22%
-- [ ] **Layar 34 — Dashboard Operator Iklan:** Akumulasi toko yang ditugaskan, ROAS Real akumulasi, peringatan otomatis
-- [ ] **Layar 44 — Rekap Toko (Operator Iklan):** Baca-saja, 1 baris per toko (Hari/Minggu/Bulan/Tahun), total HPP & laba bersih tanpa HPP per produk, ekspor CSV/Excel
-- [ ] **Layar 26 — Laporan Mingguan Iklan (Admin):** Rekap 7 hari (Final vs Sementara 20 hari), perbandingan Shopee vs TikTok Shop, pengecekan silang omzet marketplace, unduh CSV/PDF
+- [x] **Layar 9 — Iklan (Admin & Operator):** Daftar harian per toko, pagu budget, ROAS Real, rekomendasi otomatis (`Scale Up`, `Pertahankan`, `Cut Loss`), peringatan otomatis (rugi 2 hari, CPC >50%, retur >10%, stok <5 hari) *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 43 — Input Manual Spend dengan Tanggal Iklan:** Pilih `tanggal_iklan` terpisah dari `tanggal_input`, pratinjau dampak proporsional omzet, sinkronisasi otomatis ke order tanggal tersebut, defisit murni jika tanpa penjualan *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 36 — Impor CSV Spend (Operator Iklan):** Validasi toko milik operator, timpa dengan konfirmasi, hitung ulang order *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 41 — Rincian Order Tersinkron (Pop up CS):** Tampilkan potongan biaya iklan proporsional & label "spend iklan tgl xx tersinkron" + evaluasi ulang ambang 22% *(Teruji PHPUnit)*
+- [x] **Layar 34 — Dashboard Operator Iklan:** Akumulasi toko yang ditugaskan, ROAS Real akumulasi, peringatan otomatis *(Teruji `npm run build`)*
+- [x] **Layar 44 — Rekap Toko (Operator Iklan):** Baca-saja, 1 baris per toko (Hari/Minggu/Bulan/Tahun), total HPP & laba bersih tanpa HPP per produk, ekspor CSV/Excel *(Teruji `npm run build`)*
+- [x] **Layar 26 — Laporan Mingguan Iklan (Admin):** Rekap 7 hari (Final vs Sementara 20 hari), perbandingan Shopee vs TikTok Shop, pengecekan silang omzet marketplace, unduh CSV/PDF *(Teruji `npm run build`)*
 - [ ] Pembaruan **Layar 8 (Dashboard Admin):** Tambah tabel Peringkat Operator Iklan & selisih vs patokan 11%
 
 ### 2.2 Retur Lengkap, Stock Opname & Laporan Lanjutan

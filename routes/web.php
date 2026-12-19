@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\OrderCorrectionController;
 use App\Http\Controllers\Admin\OrderWarningController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\UserStoreController;
+use App\Http\Controllers\Ads\AdsController;
 use App\Http\Controllers\CS\BulkOrderController;
 use App\Http\Controllers\CS\BulkStatusController;
 use App\Http\Controllers\CS\OrderController;
@@ -196,6 +197,19 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::put('printer/{printSetting}', [PrintSettingController::class, 'update'])->name('printers.update');
         Route::post('printer/{printSetting}/toggle', [PrintSettingController::class, 'toggleActive'])->name('printers.toggle');
         Route::post('printer/{printSetting}/cetak-tes', [PrintSettingController::class, 'testPrint'])->name('printers.test');
+    });
+
+    // Modul 12: Biaya Iklan Nyata & Operator Iklan
+    Route::middleware(['role:admin,operator_iklan'])->prefix('iklan')->name('ads.')->group(function () {
+        Route::get('/', [AdsController::class, 'index'])->name('index');
+        Route::get('/dashboard', [AdsController::class, 'dashboard'])->name('dashboard');
+        Route::get('/input', [AdsController::class, 'spendInput'])->name('spend-input');
+        Route::post('/input', [AdsController::class, 'storeSpend'])->name('store-spend');
+        Route::post('/preview', [AdsController::class, 'previewImpact'])->name('preview');
+        Route::post('/impor-csv', [AdsController::class, 'importCsv'])->name('import-csv');
+        Route::get('/template-csv', [AdsController::class, 'downloadTemplate'])->name('template-csv');
+        Route::get('/rekap-toko', [AdsController::class, 'storeRecap'])->name('store-recap');
+        Route::get('/laporan-mingguan', [AdsController::class, 'weeklyReport'])->middleware('role:admin')->name('weekly-report');
     });
 });
 
