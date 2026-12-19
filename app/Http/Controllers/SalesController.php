@@ -44,9 +44,10 @@ class SalesController extends Controller
             ->when($dateTo, fn ($q) => $q->whereDate('tanggal', '<=', $dateTo))
             ->when($courierId !== 'all' && $courierId !== '', fn ($q) => $q->where('courier_id', (int) $courierId))
             ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('no_pesanan', 'ilike', "%{$search}%")
-                        ->orWhere('no_resi', 'ilike', "%{$search}%");
+                $like = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($like) {
+                    $sub->whereRaw('LOWER(no_pesanan) LIKE ?', [$like])
+                        ->orWhereRaw("LOWER(COALESCE(no_resi, '')) LIKE ?", [$like]);
                 });
             });
 

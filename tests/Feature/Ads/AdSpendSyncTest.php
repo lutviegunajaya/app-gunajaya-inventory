@@ -114,4 +114,28 @@ class AdSpendSyncTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    public function test_admin_and_operator_can_view_iklan_pages_with_ad_cost_data(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true, 'must_change_password' => false]);
+        $operator = User::factory()->create(['role' => 'operator_iklan', 'is_active' => true, 'must_change_password' => false]);
+        $store = Store::create(['name' => 'Toko Iklan', 'platform' => 'shopee', 'is_active' => true]);
+        $store->users()->attach($operator->id, ['role_context' => 'operator_iklan']);
+
+        $adDate = now('Asia/Jakarta')->toDateString();
+
+        app(AdSyncService::class)->saveAdCost([
+            'store_id' => $store->id,
+            'ad_date' => $adDate,
+            'spend' => 150000,
+        ], $operator, 'manual');
+
+        $this->actingAs($admin)->get('/iklan')->assertOk();
+        $this->actingAs($admin)->get('/iklan/dashboard')->assertOk();
+        $this->actingAs($admin)->get('/iklan/rekap-toko')->assertOk();
+        $this->actingAs($admin)->get('/iklan/laporan-mingguan')->assertOk();
+
+        $this->actingAs($operator)->get('/iklan')->assertOk();
+        $this->actingAs($operator)->get('/iklan/dashboard')->assertOk();
+    }
 }

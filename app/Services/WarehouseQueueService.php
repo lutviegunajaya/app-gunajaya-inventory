@@ -35,10 +35,10 @@ class WarehouseQueueService
         }
 
         if (! empty($filters['search'])) {
-            $search = trim($filters['search']);
-            $baseQuery->where(function ($q) use ($search) {
-                $q->where('no_pesanan', 'ilike', "%{$search}%")
-                    ->orWhere('no_resi', 'ilike', "%{$search}%");
+            $like = '%' . mb_strtolower(trim($filters['search'])) . '%';
+            $baseQuery->where(function ($q) use ($like) {
+                $q->whereRaw('LOWER(no_pesanan) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(no_resi, '')) LIKE ?", [$like]);
             });
         }
 

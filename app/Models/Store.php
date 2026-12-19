@@ -38,6 +38,14 @@ class Store extends Model
             ->withTimestamps();
     }
 
+    public function operatorIklan(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_stores')
+            ->wherePivot('role_context', 'operator_iklan')
+            ->withPivot('role_context')
+            ->withTimestamps();
+    }
+
     public function feeSettings(): HasMany
     {
         return $this->hasMany(FeeSetting::class);

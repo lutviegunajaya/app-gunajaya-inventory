@@ -29,6 +29,17 @@ class SettingsService
     }
 
     /**
+     * Get the latest global fee setting (where store_id is null).
+     */
+    public function getGlobalFeeSetting(): ?FeeSetting
+    {
+        return FeeSetting::query()
+            ->whereNull('store_id')
+            ->latest('effective_from')
+            ->first();
+    }
+
+    /**
      * Save per-store (or global) fee setting as a new effective-dated record and audit log it.
      *
      * @param  array<string, mixed>  $data
