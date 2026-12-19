@@ -217,6 +217,65 @@ class StockService
     }
 
     /**
+     * Kembalikan stok fisik dan stok dipesan saat admin membatalkan serah terima kurir.
+     *
+     * @param  array<int, array{product_id: int, qty: int}>  $items
+     */
+    public function restoreHandoverStock(
+        array $items,
+        ?string $referenceType,
+        ?int $referenceId,
+        int $userId,
+        string $reason = 'Pembatalan serah terima kurir',
+    ): void {
+        if (empty($items)) {
+            return;
+        }
+
+        DB::transaction(function () use ($items, $referenceType, $referenceId, $userId, $reason) {
+            $grouped = $this->groupItemsByProduct($items);
+            $productIds = array_keys($grouped);
+            sort($productIds);
+
+            $products = Product::query()
+                ->whereIn('id', $productIds)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($productIds as $productId) {
+                $qty = $grouped[$productId];
+                if ($qty <= 0) {
+                    continue;
+                }
+
+                /** @var Product|null $product */
+                $product = $products->get($productId);
+                if (! $product) {
+                    throw new InvalidArgumentException("Produk ID {$productId} tidak ditemukan.");
+                }
+
+                $product->stock_physical += $qty;
+                $product->stock_reserved += $qty;
+                $product->save();
+
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'type' => 'in',
+                    'qty' => $qty,
+                    'balance_physical_after' => $product->stock_physical,
+                    'balance_reserved_after' => $product->stock_reserved,
+                    'reference_type' => $referenceType,
+                    'reference_id' => $referenceId,
+                    'user_id' => $userId,
+                    'reason' => $reason,
+                    'created_at' => now(),
+                ]);
+            }
+        });
+    }
+
+    /**
      * Record incoming goods (Barang Masuk) and create a pending HPP suggestion if price differs (PRD 4.1).
      */
     public function recordGoodsReceipt(

@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\Admin\CourierController;
 use App\Http\Controllers\Admin\FeeSettingController;
+use App\Http\Controllers\Admin\HandoverHistoryController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\CS\BulkOrderController;
 use App\Http\Controllers\CS\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\Warehouse\HandoverController;
 use App\Http\Controllers\Warehouse\QueueController;
 use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
@@ -85,6 +87,21 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('{order}/resi', [QueueController::class, 'updateTracking'])->name('tracking');
         Route::post('{order}/selesai-packing', [QueueController::class, 'completePacking'])->name('complete-packing');
         Route::get('{order}/cetak', [QueueController::class, 'printPreview'])->name('print');
+    });
+
+    // Modul 7: Serah Terima Kurir (Layar 5 & 21)
+    Route::middleware('role:admin,gudang')->prefix('gudang/serah-terima')->name('warehouse.handover.')->group(function () {
+        Route::get('/', [HandoverController::class, 'index'])->name('index');
+        Route::get('hp', [HandoverController::class, 'mobile'])->name('mobile');
+        Route::post('validasi-scan', [HandoverController::class, 'validateScan'])->name('validate-scan');
+        Route::post('/', [HandoverController::class, 'store'])->name('store');
+    });
+
+    // Modul 7: Riwayat Serah Terima & Pembatalan (Layar 46)
+    Route::middleware('role:admin')->prefix('laporan/riwayat-serah-terima')->name('admin.handover-history.')->group(function () {
+        Route::get('/', [HandoverHistoryController::class, 'index'])->name('index');
+        Route::get('ekspor', [HandoverHistoryController::class, 'exportCsv'])->name('export');
+        Route::post('{handoverLog}/batalkan', [HandoverHistoryController::class, 'cancel'])->name('cancel');
     });
 
     Route::middleware('role:admin')->prefix('pengaturan')->name('admin.')->group(function () {

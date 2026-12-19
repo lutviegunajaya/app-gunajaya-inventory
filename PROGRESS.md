@@ -48,9 +48,9 @@
 - [x] **Layar 7 — Packing Desktop (Breadcrumb):** Scan barcode barang (cocokkan SKU & qty, alarm salah barang), input/scan resi, cetak label/slip, Selesai Packing *(Teruji PHPUnit & `npm run build`)*
 - [x] **Layar 25 — Packing HP:** Tampilan responsif kamera HP (ZXing/HTTPS) untuk scan barang & resi *(Teruji `npm run build`)*
 - [x] **Layar 31 — Pratinjau Cetak (Gudang):** Label resi (A6 / 80×100), slip packing (80/58 mm), label barcode produk, Rincian Barang A4 *(Teruji `npm run build`)*
-- [ ] **Layar 5 — Serah Terima Kurir (Desktop):** Per kurir & sesi, scan beruntun nomor pesanan/resi, validasi status/kurir/resi/duplikat, tombol massal `Tandai Diterima Kurir (n)` (potong stok fisik & ubah status ke `Sedang Dikirim`), cadangan Ketik & Tandai Manual (alasan wajib)
-- [ ] **Layar 21 — Scan Serah Terima (HP):** Mode kamera beruntun + senter + suara/kilat warna (uji Android & iPhone)
-- [ ] **Layar 46 — Riwayat Serah Terima & Pembatalan (Admin):** Filter cara (Scan/Ketik/Manual), ekspor CSV, fitur Batalkan Serah Terima (alasan wajib, kembalikan stok & status)
+- [x] **Layar 5 — Serah Terima Kurir (Desktop):** Per kurir & sesi, scan beruntun nomor pesanan/resi, validasi status/kurir/resi/duplikat, tombol massal `Tandai Diterima Kurir (n)` (potong stok fisik & ubah status ke `Sedang Dikirim`), cadangan Ketik & Tandai Manual (alasan wajib) *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 21 — Scan Serah Terima (HP):** Mode kamera beruntun + senter + suara/kilat warna (uji Android & iPhone) *(Teruji `npm run build`)*
+- [x] **Layar 46 — Riwayat Serah Terima & Pembatalan (Admin):** Filter cara (Scan/Ketik/Manual), ekspor CSV, fitur Batalkan Serah Terima (alasan wajib, kembalikan stok & status) *(Teruji PHPUnit & `npm run build`)*
 - [ ] **Layar 12 — Retur Masuk (Gudang — Retur Sederhana):** Konfirmasi kondisi barang (`Layak jual` -> stok +1, `Tidak layak`, `Tidak sampai` >14 hari), tanpa tampilkan harga jual/laba
 
 ### 1.5 Dashboard Dasar & Audit Log (Fase 1)
