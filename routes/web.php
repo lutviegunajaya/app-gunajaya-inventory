@@ -14,6 +14,7 @@ use App\Http\Controllers\CS\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\Warehouse\HandoverController;
 use App\Http\Controllers\Warehouse\QueueController;
+use App\Http\Controllers\Warehouse\ReturnController as WarehouseReturnController;
 use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -127,6 +128,12 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
             Route::get('{order}', [OrderCorrectionController::class, 'show'])->name('show');
             Route::post('{order}', [OrderCorrectionController::class, 'store'])->name('store');
         });
+    });
+
+    // Modul 9: Retur Masuk Gudang (Layar 12)
+    Route::middleware('role:admin,gudang')->prefix('gudang/retur-masuk')->name('warehouse.returns.')->group(function () {
+        Route::get('/', [WarehouseReturnController::class, 'index'])->name('index');
+        Route::post('{orderReturn}/konfirmasi', [WarehouseReturnController::class, 'confirm'])->name('confirm');
     });
 
     // Modul 7: Riwayat Serah Terima & Pembatalan (Layar 46)

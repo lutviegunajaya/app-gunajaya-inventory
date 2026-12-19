@@ -51,7 +51,7 @@
 - [x] **Layar 5 — Serah Terima Kurir (Desktop):** Per kurir & sesi, scan beruntun nomor pesanan/resi, validasi status/kurir/resi/duplikat, tombol massal `Tandai Diterima Kurir (n)` (potong stok fisik & ubah status ke `Sedang Dikirim`), cadangan Ketik & Tandai Manual (alasan wajib) *(Teruji PHPUnit & `npm run build`)*
 - [x] **Layar 21 — Scan Serah Terima (HP):** Mode kamera beruntun + senter + suara/kilat warna (uji Android & iPhone) *(Teruji `npm run build`)*
 - [x] **Layar 46 — Riwayat Serah Terima & Pembatalan (Admin):** Filter cara (Scan/Ketik/Manual), ekspor CSV, fitur Batalkan Serah Terima (alasan wajib, kembalikan stok & status) *(Teruji PHPUnit & `npm run build`)*
-- [ ] **Layar 12 — Retur Masuk (Gudang — Retur Sederhana):** Konfirmasi kondisi barang (`Layak jual` -> stok +1, `Tidak layak`, `Tidak sampai` >14 hari), tanpa tampilkan harga jual/laba
+- [x] **Layar 12 — Retur Masuk (Gudang — Retur Sederhana):** Konfirmasi kondisi barang (`Layak jual` -> stok +1, `Tidak layak`, `Tidak sampai` >14 hari), tanpa tampilkan harga jual/laba *(Teruji PHPUnit & `npm run build`)*
 
 ### 1.5 Dashboard Dasar & Audit Log (Fase 1)
 - [ ] **Layar 8 — Dashboard Admin (Dasar):** Omzet bersih, HPP, rincian biaya, laba bersih, margin, peringkat CS, perlu perhatian, nilai persediaan (HPP aktif)
