@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\FeeSettingController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -38,6 +39,19 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 
         Route::get('{product}', [ProductController::class, 'show'])->name('show');
         Route::get('{product}/riwayat-stok/ekspor', [ProductController::class, 'exportStockHistory'])->name('stock-history.export');
+    });
+
+    // Modul 4: Manajemen Stok Gudang (Layar 11, 37, 33)
+    Route::middleware('role:admin,gudang')->prefix('gudang/stok')->name('warehouse.stock.')->group(function () {
+        Route::get('/', [StockController::class, 'index'])->name('index');
+        Route::get('barang-masuk', [StockController::class, 'goodsReceiptForm'])->name('goods-receipt.create');
+        Route::post('barang-masuk', [StockController::class, 'storeGoodsReceipt'])->name('goods-receipt.store');
+        Route::get('penyesuaian', [StockController::class, 'adjustmentPage'])->name('adjustment.index');
+        Route::post('penyesuaian', [StockController::class, 'storeAdjustment'])->name('adjustment.store');
+        Route::post('pindah-rak', [StockController::class, 'moveRack'])->name('rack-move.store');
+        Route::post('opname', [StockController::class, 'storeOpname'])->name('opname.store');
+        Route::get('cari-produk', [StockController::class, 'lookupProduct'])->name('lookup');
+        Route::get('kartu-stok/ekspor', [StockController::class, 'exportMovements'])->name('movements.export');
     });
 
     Route::middleware('role:admin')->prefix('pengaturan')->name('admin.')->group(function () {

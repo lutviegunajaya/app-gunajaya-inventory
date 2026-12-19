@@ -25,9 +25,9 @@
 - [x] **Layar 10 — Katalog Produk (Admin/CS/Gudang):** Pencarian nama/SKU/barcode, filter kategori/rak/menipis, harga saran & Tier 2 otomatis, kontrol visibilitas per peran *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
 - [x] **Layar 16 — Preview Produk:** Foto besar, tier grosir, riwayat HPP, riwayat penambahan stok, kartu stok *(Teruji PHPUnit & `npm run build`)*
 - [x] **Layar 24 — Ubah Produk (Admin):** Edit data, HPP (satuan pcs / konversi kemasan), terapkan/abaikan saran HPP dari barang masuk, nonaktifkan produk *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
-- [ ] **Layar 11 — Stok (Gudang):** Tab Barang Masuk, Penyesuaian, Pindah Rak, Kartu Stok (scan kamera HP & scanner HID)
-- [ ] **Layar 37 — Barang Masuk (Gudang):** Input nota supplier, tambah stok fisik, kirim saran HPP (harga terakhir) ke antrean Admin tanpa ubah HPP aktif otomatis
-- [ ] **Layar 33 — Penyesuaian Stok & Pindah Rak (Gudang):** Rusak/hilang (alasan wajib, cek stok tersedia >= 0), pindah rak, mutasi kartu stok
+- [x] **Layar 11 — Stok (Gudang):** Tab Barang Masuk, Stock Opname, Penyesuaian, Pindah Rak, Kartu Stok (scan kamera HP & scanner HID) *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
+- [x] **Layar 37 — Barang Masuk (Gudang):** Input nota supplier multi-item, tambah stok fisik, kirim saran HPP (harga terakhir) ke antrean Admin tanpa ubah HPP aktif otomatis *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
+- [x] **Layar 33 — Penyesuaian Stok & Pindah Rak (Gudang):** Rusak/hilang/koreksi (alasan wajib, cek stok tersedia >= 0 dengan `lockForUpdate`), pindah rak, mutasi kartu stok & audit log *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
 
 ### 1.3 Order CS & Penjualan
 - [ ] **Layar 1 — Buat Order (CS):** Pilih toko milik sendiri, cek duplikat `no_pesanan`, panel kalkulasi laba *live* (snapshot HPP & parameter), peringatan kuning (<33%) & merah (rugi + alasan wajib), *row-locked* reservasi stok
