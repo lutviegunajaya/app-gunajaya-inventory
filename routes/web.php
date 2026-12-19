@@ -4,6 +4,8 @@ use App\Http\Controllers\Admin\CourierController;
 use App\Http\Controllers\Admin\FeeSettingController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\UserStoreController;
+use App\Http\Controllers\CS\BulkOrderController;
+use App\Http\Controllers\CS\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +41,24 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 
         Route::get('{product}', [ProductController::class, 'show'])->name('show');
         Route::get('{product}/riwayat-stok/ekspor', [ProductController::class, 'exportStockHistory'])->name('stock-history.export');
+    });
+
+    // Modul 5: Input Order CS (Layar 1, 40, 35, 6)
+    Route::middleware('role:admin,cs')->prefix('order')->name('orders.')->group(function () {
+        Route::get('buat', [OrderController::class, 'create'])->name('create');
+        Route::post('/', [OrderController::class, 'store'])->name('store');
+        Route::get('cari-produk', [OrderController::class, 'lookupProducts'])->name('lookup-products');
+        Route::get('cek-nomor', [OrderController::class, 'checkOrderNo'])->name('check-no');
+        Route::get('{order}/edit', [OrderController::class, 'edit'])->name('edit');
+        Route::put('{order}', [OrderController::class, 'update'])->name('update');
+
+        Route::get('bulk', [BulkOrderController::class, 'index'])->name('bulk.index');
+        Route::get('bulk/template', [BulkOrderController::class, 'downloadTemplate'])->name('bulk.template');
+        Route::post('bulk/pratinjau', [BulkOrderController::class, 'preview'])->name('bulk.preview');
+        Route::post('bulk/konfirmasi', [BulkOrderController::class, 'confirm'])->name('bulk.confirm');
+        Route::get('bulk/pratinjau-gagal', [BulkOrderController::class, 'downloadPreviewErrors'])->name('bulk.preview-errors');
+        Route::get('bulk/{bulkImport}/status', [BulkOrderController::class, 'status'])->name('bulk.status');
+        Route::get('bulk/{bulkImport}/baris-gagal', [BulkOrderController::class, 'downloadErrors'])->name('bulk.errors');
     });
 
     // Modul 4: Manajemen Stok Gudang (Layar 11, 37, 33)

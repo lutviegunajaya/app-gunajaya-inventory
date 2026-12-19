@@ -30,10 +30,10 @@
 - [x] **Layar 33 — Penyesuaian Stok & Pindah Rak (Gudang):** Rusak/hilang/koreksi (alasan wajib, cek stok tersedia >= 0 dengan `lockForUpdate`), pindah rak, mutasi kartu stok & audit log *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
 
 ### 1.3 Order CS & Penjualan
-- [ ] **Layar 1 — Buat Order (CS):** Pilih toko milik sendiri, cek duplikat `no_pesanan`, panel kalkulasi laba *live* (snapshot HPP & parameter), peringatan kuning (<33%) & merah (rugi + alasan wajib), *row-locked* reservasi stok
-- [ ] **Layar 40 — Buat Order dengan Scan (Pop up CS):** Pencarian cepat via scanner HID / kamera HP
-- [ ] **Layar 35 — Edit Order (CS):** Hanya sebelum `Proses Packing`; HPP item lama tetap *snapshot*, item baru pakai HPP aktif; alasan edit wajib
-- [ ] **Layar 6 — Bulk Order CSV/XLSX (CS):** 1 impor = 1 toko, auto-detect koma/titik koma, maks 2.000 baris, *all-or-nothing* per `no_pesanan`, opsi isi harga saran, unduh baris gagal + riwayat impor
+- [x] **Layar 1 — Buat Order (CS):** Pilih toko milik sendiri, cek duplikat `no_pesanan`, panel kalkulasi laba *live* (snapshot HPP & parameter), peringatan kuning (<33%) & merah (rugi + alasan wajib), *row-locked* reservasi stok *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
+- [x] **Layar 40 — Buat Order dengan Scan (Pop up CS):** Pencarian cepat via scanner HID / kamera HP *(Teruji `tsc --noEmit` & `npm run build`)*
+- [x] **Layar 35 — Edit Order (CS):** Hanya sebelum `Proses Packing`; HPP item lama tetap *snapshot*, item baru pakai HPP aktif; alasan edit wajib *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
+- [x] **Layar 6 — Bulk Order CSV/XLSX (CS):** 1 impor = 1 toko, auto-detect koma/titik koma, maks 2.000 baris, *all-or-nothing* per `no_pesanan`, opsi isi harga saran, unduh baris gagal + riwayat impor *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
 - [ ] **Layar 4 — Penjualan (CS & Admin):** Kartu ringkasan (laba pesanan selesai vs sedang dikirim), tab status + `Perlu Dipantau` (>7 hari / lewat sesi), kelompokkan per toko/CS
 - [ ] **Layar 32 — Ubah Status Massal CSV/XLSX (CS):** Per toko, tolak status `Sedang Dikirim` & order luar toko, riwayat impor
 - [ ] **Layar 22 — Rincian Order (Pop up CS):** Detail item, rincian biaya & laba estimasi, riwayat status paralel
