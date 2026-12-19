@@ -22,9 +22,9 @@
 - [x] **Layar 39 — Pengaturan Printer & Ukuran Cetak (Admin):** Mapping printer default per dokumen & stasiun gudang *(Teruji PHPUnit & `npm run build`)*
 
 ### 1.2 Master Produk & Manajemen Stok Dasar
-- [ ] **Layar 10 — Katalog Produk (Admin/CS/Gudang):** Pencarian nama/SKU/barcode, filter kategori/rak/menipis, harga saran & Tier 2 otomatis, kontrol visibilitas per peran
-- [ ] **Layar 16 — Preview Produk:** Foto besar, tier grosir, riwayat HPP, riwayat penambahan stok, kartu stok
-- [ ] **Layar 24 — Ubah Produk (Admin):** Edit data, HPP (satuan pcs / konversi kemasan), terapkan/abaikan saran HPP dari barang masuk, nonaktifkan produk
+- [x] **Layar 10 — Katalog Produk (Admin/CS/Gudang):** Pencarian nama/SKU/barcode, filter kategori/rak/menipis, harga saran & Tier 2 otomatis, kontrol visibilitas per peran *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
+- [x] **Layar 16 — Preview Produk:** Foto besar, tier grosir, riwayat HPP, riwayat penambahan stok, kartu stok *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 24 — Ubah Produk (Admin):** Edit data, HPP (satuan pcs / konversi kemasan), terapkan/abaikan saran HPP dari barang masuk, nonaktifkan produk *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
 - [ ] **Layar 11 — Stok (Gudang):** Tab Barang Masuk, Penyesuaian, Pindah Rak, Kartu Stok (scan kamera HP & scanner HID)
 - [ ] **Layar 37 — Barang Masuk (Gudang):** Input nota supplier, tambah stok fisik, kirim saran HPP (harga terakhir) ke antrean Admin tanpa ubah HPP aktif otomatis
 - [ ] **Layar 33 — Penyesuaian Stok & Pindah Rak (Gudang):** Rusak/hilang (alasan wajib, cek stok tersedia >= 0), pindah rak, mutasi kartu stok

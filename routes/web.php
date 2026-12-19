@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\CourierController;
 use App\Http\Controllers\Admin\FeeSettingController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\UserStoreController;
+use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -17,6 +18,27 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
     })->name('dashboard');
+
+    // Modul 3: Master Produk & Katalog (Layar 10, 16, 24)
+    Route::middleware('role:admin,cs,gudang')->prefix('produk')->name('products.')->group(function () {
+        Route::get('/', [ProductController::class, 'index'])->name('index');
+        Route::get('ekspor', [ProductController::class, 'export'])->name('export');
+        Route::get('cetak-label', [ProductController::class, 'printLabels'])->name('print-labels');
+
+        Route::middleware('role:admin')->group(function () {
+            Route::get('tambah', [ProductController::class, 'create'])->name('create');
+            Route::post('/', [ProductController::class, 'store'])->name('store');
+            Route::post('barcode-otomatis', [ProductController::class, 'generateBarcode'])->name('generate-barcode');
+            Route::get('{product}/ubah', [ProductController::class, 'edit'])->name('edit');
+            Route::put('{product}', [ProductController::class, 'update'])->name('update');
+            Route::post('{product}/toggle', [ProductController::class, 'toggleActive'])->name('toggle');
+            Route::post('{product}/saran-hpp/{hppHistory}/terapkan', [ProductController::class, 'applyHppSuggestion'])->name('hpp.apply');
+            Route::post('{product}/saran-hpp/{hppHistory}/abaikan', [ProductController::class, 'ignoreHppSuggestion'])->name('hpp.ignore');
+        });
+
+        Route::get('{product}', [ProductController::class, 'show'])->name('show');
+        Route::get('{product}/riwayat-stok/ekspor', [ProductController::class, 'exportStockHistory'])->name('stock-history.export');
+    });
 
     Route::middleware('role:admin')->prefix('pengaturan')->name('admin.')->group(function () {
         // Layar 13: Pengaturan Biaya & Parameter
