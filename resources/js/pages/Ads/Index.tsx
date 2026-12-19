@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import AppLayout from '@/Layouts/app-layout';
+import AppLayout from '@/layouts/app-layout';
 import { formatPercent, formatRupiah } from '@/utils/format';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { AlertTriangle, FileSpreadsheet, Megaphone } from 'lucide-react';
@@ -218,7 +218,7 @@ export default function AdsIndex({ adDate, operatorId, operators, stores, rows, 
                             <tbody className="divide-y">
                                 {rows.length === 0 ? (
                                     <tr>
-                                        <td className="px-4 py-3" colSpan={9} className="py-8 text-center text-muted-foreground">
+                                        <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                                             <Megaphone className="mx-auto mb-2 h-8 w-8 opacity-40" />
                                             Belum ada data iklan untuk tanggal ini.
                                         </td>

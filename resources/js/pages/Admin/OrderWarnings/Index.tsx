@@ -11,7 +11,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
-import { OrderDetailModal } from '@/Pages/CS/components/OrderDetailModal';
+import { OrderDetailModal } from '@/pages/CS/components/OrderDetailModal';
 import { formatRupiah } from '@/utils/format';
 import { Head, router } from '@inertiajs/react';
 import { Download } from 'lucide-react';

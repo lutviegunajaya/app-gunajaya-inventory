@@ -355,7 +355,7 @@ export default function HandoverIndex({
                 {errors?.handover && (
                     <ErrorState
                         title="Gagal memproses serah terima"
-                        description={errors.handover}
+                        message={errors.handover}
                         onRetry={() => router.reload()}
                     />
                 )}
@@ -363,7 +363,7 @@ export default function HandoverIndex({
                 {networkError && (
                     <ErrorState
                         title="Koneksi bermasalah"
-                        description={networkError}
+                        message={networkError}
                         onRetry={() => setNetworkError(null)}
                     />
                 )}

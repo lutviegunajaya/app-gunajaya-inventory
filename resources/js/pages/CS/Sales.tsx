@@ -241,6 +241,13 @@ export default function Sales({
                     </Select>
                 </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+                    <span>
+                        Filter tanggal aktif: <strong className="text-foreground">{filters.date_from}</strong> s/d{' '}
+                        <strong className="text-foreground">{filters.date_to}</strong> (otomatis 30 hari terakhir jika kosong)
+                    </span>
+                </div>
+
                 {/* Summary Cards */}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                     <Card>

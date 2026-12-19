@@ -43,6 +43,8 @@ class StockController extends Controller
         $rack = trim((string) $request->input('rack', ''));
         $movementType = trim((string) $request->input('movement_type', ''));
         $productId = $request->integer('product_id') ?: null;
+        $dateFrom = trim((string) $request->input('date_from', '')) ?: now()->subDays(29)->toDateString();
+        $dateTo = trim((string) $request->input('date_to', '')) ?: now()->toDateString();
 
         $products = Product::query()
             ->with('location:id,code,zone,rack,level')
@@ -69,6 +71,8 @@ class StockController extends Controller
 
         $movementsQuery = StockMovement::query()
             ->with(['product:id,sku,name', 'user:id,name'])
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
             ->orderByDesc('id');
 
         if ($search !== '') {
@@ -144,6 +148,8 @@ class StockController extends Controller
                 'rack' => $rack,
                 'movement_type' => $movementType,
                 'product_id' => $productId,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
             ],
         ]);
     }

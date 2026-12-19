@@ -109,8 +109,8 @@ export default function BulkStatus({
                 store_id: preview.store_id,
                 filename: preview.filename,
                 total_rows: preview.total_rows,
-                valid_rows: preview.valid_rows,
-                failed_rows: preview.failed_rows,
+                valid_rows: preview.valid_rows as unknown as never[],
+                failed_rows: preview.failed_rows as unknown as never[],
             },
             {
                 onSuccess: () => setPreview(null),

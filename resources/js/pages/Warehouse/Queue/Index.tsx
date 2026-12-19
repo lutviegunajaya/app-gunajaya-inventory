@@ -307,7 +307,7 @@ export default function QueueIndex({
                 {/* Table or EmptyState */}
                 {orders.data.length === 0 ? (
                     <EmptyState
-                        icon={<PackageCheck className="h-6 w-6" />}
+                        icon={PackageCheck}
                         title={hasActiveFilters ? 'Tidak ada order yang cocok' : 'Antrean gudang kosong'}
                         description={
                             hasActiveFilters

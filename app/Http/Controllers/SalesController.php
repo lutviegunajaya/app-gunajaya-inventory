@@ -30,8 +30,8 @@ class SalesController extends Controller
         $monitorDaysLimit = (int) (AppSetting::getValue('monitor_days_limit', 7));
 
         $storeId = $request->input('store_id', 'all');
-        $dateFrom = $request->input('date_from', now()->startOfMonth()->toDateString());
-        $dateTo = $request->input('date_to', now()->toDateString());
+        $dateFrom = trim((string) $request->input('date_from', '')) ?: now()->subDays(29)->toDateString();
+        $dateTo = trim((string) $request->input('date_to', '')) ?: now()->toDateString();
         $courierId = $request->input('courier_id', 'all');
         $search = trim((string) $request->input('search', ''));
         $tab = $request->input('tab', 'all');

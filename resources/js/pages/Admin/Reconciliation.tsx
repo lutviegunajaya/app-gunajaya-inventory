@@ -183,8 +183,8 @@ export default function Reconciliation({ history }: Props) {
             {
                 platform: result.platform,
                 filename: result.filename,
-                summary: result.summary,
-                items: result.items,
+                summary: result.summary as unknown as Record<string, never>,
+                items: result.items as unknown as never[],
             },
             {
                 preserveScroll: true,
@@ -285,7 +285,6 @@ export default function Reconciliation({ history }: Props) {
                 {/* Error State (Layar 49) */}
                 {errorMessage && (
                     <ErrorState
-                        type="upload"
                         title="Gagal Memproses Laporan"
                         message={errorMessage}
                         onRetry={() => fileInputRef.current?.click()}
@@ -295,7 +294,7 @@ export default function Reconciliation({ history }: Props) {
                 {/* Empty State (Layar 48) */}
                 {!result && !errorMessage && (
                     <EmptyState
-                        icon={<FileSpreadsheet className="h-10 w-10 text-slate-400" />}
+                        icon={FileSpreadsheet}
                         title="Belum ada laporan yang direkonsiliasi"
                         description="Pilih platform lalu unggah berkas CSV/XLSX dari Seller Center untuk mencocokkan estimasi penghasilan dengan dana cair."
                     />

@@ -81,10 +81,9 @@ export default function PickingListModal({
     return (
         <AppModal
             open={open}
-            onClose={onClose}
+            onOpenChange={(isOpen) => !isOpen && onClose()}
             title="Rincian Barang"
             subtitle="Dihitung ulang saat dibuka. Order yang dibatalkan CS tidak ikut."
-            maxWidth="max-w-4xl"
         >
             {loading || !data ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">

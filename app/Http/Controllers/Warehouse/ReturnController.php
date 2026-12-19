@@ -21,9 +21,13 @@ class ReturnController extends Controller
     public function index(Request $request): Response
     {
         $tab = $request->input('tab', 'pending');
+        $dateFrom = trim((string) $request->input('date_from', '')) ?: now()->subDays(29)->toDateString();
+        $dateTo = trim((string) $request->input('date_to', '')) ?: now()->toDateString();
 
         $baseQuery = OrderReturn::query()
-            ->with(['order.store:id,name', 'order.items.product:id,name,sku']);
+            ->with(['order.store:id,name', 'order.items.product:id,name,sku'])
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo);
 
         $counts = [
             'pending' => (clone $baseQuery)->where('condition', 'pending')->count(),
@@ -66,6 +70,10 @@ class ReturnController extends Controller
             'returns' => $returns,
             'counts' => $counts,
             'tab' => $tab,
+            'filters' => [
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+            ],
         ]);
     }
 

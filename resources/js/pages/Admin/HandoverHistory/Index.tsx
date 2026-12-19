@@ -132,7 +132,7 @@ export default function HandoverHistoryIndex({
                 {errors?.cancel && (
                     <ErrorState
                         title="Gagal membatalkan serah terima"
-                        description={errors.cancel}
+                        message={errors.cancel}
                         onRetry={() => router.reload()}
                     />
                 )}
