@@ -14,12 +14,12 @@
 - [x] Middleware & Policy 4 peran (`RoleMiddleware`, `EnsurePasswordChanged`, `StoreAccessMiddleware`, `StorePolicy`, `OrderPolicy`, `ProductPolicy`, `AdCostPolicy`) + filter otomatis `user_stores` (`ScopedByStore`) *(Teruji PHPUnit)*
 - [x] **Layar 17 — Login:** Username/password, *rate limit* 5x gagal (kunci 15 menit), cek `is_active`, paksa ganti password sementara *(Teruji PHPUnit)*
 - [x] **Layar 47 — Ganti Password:** Validasi 8 karakter + huruf/angka + beda dari password lama & username, salah password lama 5x kunci 15 menit, opsi *logout* perangkat lain, tercatat di `audit_logs` tanpa menyimpan password *(Teruji PHPUnit)*
-- [ ] **Layar 48 — Kondisi Kosong:** 8 pola *empty state* standar
-- [ ] **Layar 49 — Kondisi Error:** 8 pola *error state* (403, 404, 419, 500 + Correlation ID `E-YYYYMMDD-XXXX`, scan/impor gagal)
-- [ ] **Layar 18 — Pengguna & Toko (Admin):** CRUD user (4 peran), CRUD toko, penugasan 1 toko = 1 CS & 1 Operator Iklan (tolak ganda), *soft deactivate*
-- [ ] **Layar 13 — Pengaturan Biaya & Parameter (Admin):** Biaya tetap marketplace (1.250), packing (600), platform (22,5%), patokan iklan (11%), patokan retur (9%), target margin (13%), tier grosir, ambang peringatan (33%/22%), salin ke toko lain
-- [ ] **Layar 45 — Kurir & Alias Nama (Admin):** Nama resmi, alias unik lintas kurir (untuk CSV), jadwal jemputan (12.00/16.00), batas siap (1 jam)
-- [ ] **Layar 39 — Pengaturan Printer & Ukuran Cetak (Admin):** Mapping printer default per dokumen & stasiun gudang
+- [x] **Layar 48 — Kondisi Kosong:** 8 pola *empty state* standar *(Komponen `EmptyState` teruji `tsc` & `npm run build`)*
+- [x] **Layar 49 — Kondisi Error:** 8 pola *error state* (403, 404, 419, 500 + Correlation ID `E-YYYYMMDD-XXXX`, scan/impor gagal) *(`ErrorState`, `Errors/ErrorPage`, & exception handler di `bootstrap/app.php`)*
+- [x] **Layar 18 — Pengguna & Toko (Admin):** CRUD user (4 peran), CRUD toko, penugasan 1 toko = 1 CS & 1 Operator Iklan (tolak ganda), *soft deactivate* *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 13 — Pengaturan Biaya & Parameter (Admin):** Biaya tetap marketplace (1.250), packing (600), platform (22,5%), patokan iklan (11%), patokan retur (9%), target margin (13%), tier grosir, ambang peringatan (33%/22%), salin ke toko lain *(Teruji PHPUnit 12 harga grosir & `npm run build`)*
+- [x] **Layar 45 — Kurir & Alias Nama (Admin):** Nama resmi, alias unik lintas kurir (untuk CSV), jadwal jemputan (12.00/16.00), batas siap (1 jam) *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 39 — Pengaturan Printer & Ukuran Cetak (Admin):** Mapping printer default per dokumen & stasiun gudang *(Teruji PHPUnit & `npm run build`)*
 
 ### 1.2 Master Produk & Manajemen Stok Dasar
 - [ ] **Layar 10 — Katalog Produk (Admin/CS/Gudang):** Pencarian nama/SKU/barcode, filter kategori/rak/menipis, harga saran & Tier 2 otomatis, kontrol visibilitas per peran

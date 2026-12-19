@@ -16,6 +16,8 @@ class DatabaseSeeder extends Seeder
             StoreSeeder::class,
             CourierSeeder::class,
             FeeSettingSeeder::class,
+            AppSettingSeeder::class,
+            PrintSettingSeeder::class,
         ]);
     }
 }
