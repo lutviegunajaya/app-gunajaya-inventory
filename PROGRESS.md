@@ -75,8 +75,8 @@
 - [ ] Pembaruan **Layar 8 (Dashboard Admin):** Tambah tabel Peringkat Operator Iklan & selisih vs patokan 11%
 
 ### 2.2 Retur Lengkap, Stock Opname & Laporan Lanjutan
-- [ ] **Layar 38 — Retur Lengkap (Gudang):** Pemeriksaan per item (sebagian layak/tidak layak), unggah bukti foto/video wajib untuk barang tidak layak, simpan draf
-- [ ] **Layar 30 — Laporan Retur (Admin):** Per alasan retur, per toko (rincian HPP, packing, ongkir), metrik ketelitian packing (salah kirim & kurang), ekspor CSV
+- [x] **Layar 38 — Retur Lengkap (Gudang):** Pemeriksaan per item (sebagian layak/tidak layak), unggah bukti foto/video wajib untuk barang tidak layak, simpan draf *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 30 — Laporan Retur (Admin):** Per alasan retur, per toko (rincian HPP, packing, ongkir), metrik ketelitian packing (salah kirim & kurang), ekspor CSV *(Teruji PHPUnit & `npm run build`)*
 - [ ] **Layar 11 (Tab Stock Opname Lengkap):** Sesi opname per rak, input fisik vs sistem, selisih wajib alasan, mutasi massal ke kartu stok & audit log
 - [ ] **Layar 20 (Pembaruan Audit & Laporan):** Tambah bagian Realisasi Retur vs Patokan 9% & ekspor Excel lengkap
 

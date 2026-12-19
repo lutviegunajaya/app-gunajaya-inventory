@@ -201,6 +201,12 @@ export default function WarehouseReturnsIndex({ returns, counts, tab }: ReturnsP
                                 >
                                     Tidak sampai
                                 </Button>
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => router.visit(route('warehouse.returns.inspect', selectedReturn.id))}
+                                >
+                                    Periksa Lengkap (Bukti & Per Item)
+                                </Button>
                             </div>
 
                             <div className="divide-y rounded-md border text-xs text-muted-foreground">

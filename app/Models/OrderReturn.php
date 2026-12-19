@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OrderReturn extends Model
 {
@@ -21,6 +22,8 @@ class OrderReturn extends Model
         'packing_loss',
         'shipping_loss',
         'evidence_paths',
+        'notes',
+        'draft_data',
         'confirmed_by',
         'confirmed_at',
     ];
@@ -35,6 +38,7 @@ class OrderReturn extends Model
             'packing_loss' => 'decimal:2',
             'shipping_loss' => 'decimal:2',
             'evidence_paths' => 'array',
+            'draft_data' => 'array',
             'confirmed_at' => 'datetime',
         ];
     }
@@ -47,5 +51,10 @@ class OrderReturn extends Model
     public function confirmer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderReturnItem::class, 'return_id');
     }
 }

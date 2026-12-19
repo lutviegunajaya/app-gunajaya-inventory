@@ -17,6 +17,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\Warehouse\HandoverController;
 use App\Http\Controllers\Warehouse\QueueController;
+use App\Http\Controllers\Admin\ReturnReportController as AdminReturnReportController;
 use App\Http\Controllers\Warehouse\ReturnController as WarehouseReturnController;
 use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
@@ -136,6 +137,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::middleware('role:admin,gudang')->prefix('gudang/retur-masuk')->name('warehouse.returns.')->group(function () {
         Route::get('/', [WarehouseReturnController::class, 'index'])->name('index');
         Route::post('{orderReturn}/konfirmasi', [WarehouseReturnController::class, 'confirm'])->name('confirm');
+        Route::get('{orderReturn}/periksa', [WarehouseReturnController::class, 'inspect'])->name('inspect');
+        Route::post('{orderReturn}/periksa', [WarehouseReturnController::class, 'storeInspection'])->name('store-inspection');
     });
 
     // Modul 7: Riwayat Serah Terima & Pembatalan (Layar 46)
@@ -154,6 +157,12 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::middleware('role:admin')->prefix('laporan/keuangan')->name('admin.financial-report.')->group(function () {
         Route::get('/', [FinancialReportController::class, 'index'])->name('index');
         Route::get('ekspor', [FinancialReportController::class, 'export'])->name('export');
+    });
+
+    // Modul 11: Laporan Retur Admin (Layar 30)
+    Route::middleware('role:admin')->prefix('laporan/retur')->name('admin.return-report.')->group(function () {
+        Route::get('/', [AdminReturnReportController::class, 'index'])->name('index');
+        Route::get('ekspor-csv', [AdminReturnReportController::class, 'exportCsv'])->name('export-csv');
     });
 
     Route::middleware('role:admin')->prefix('pengaturan')->name('admin.')->group(function () {
