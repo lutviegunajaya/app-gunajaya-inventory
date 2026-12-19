@@ -2,22 +2,24 @@
 
 use App\Http\Controllers\Admin\CourierController;
 use App\Http\Controllers\Admin\FeeSettingController;
+use App\Http\Controllers\Admin\FinancialReportController;
 use App\Http\Controllers\Admin\HandoverHistoryController;
-use App\Http\Controllers\Admin\PrintSettingController;
-use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\Admin\OrderCorrectionController;
 use App\Http\Controllers\Admin\OrderWarningController;
+use App\Http\Controllers\Admin\PrintSettingController;
+use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\CS\BulkOrderController;
 use App\Http\Controllers\CS\BulkStatusController;
-use App\Http\Controllers\SalesController;
 use App\Http\Controllers\CS\OrderController;
+use App\Http\Controllers\CS\StoreReportController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SalesController;
 use App\Http\Controllers\Warehouse\HandoverController;
 use App\Http\Controllers\Warehouse\QueueController;
 use App\Http\Controllers\Warehouse\ReturnController as WarehouseReturnController;
 use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::get('/', function () {
     return auth()->check()
@@ -26,9 +28,9 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth', 'password.changed'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    // Modul 10: Dashboard & Laporan Awal (Layar 8, 14, 15, 19, 20)
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware('role:admin')->get('dashboard/ekspor', [DashboardController::class, 'export'])->name('dashboard.export');
 
     // Modul 3: Master Produk & Katalog (Layar 10, 16, 24)
     Route::middleware('role:admin,cs,gudang')->prefix('produk')->name('products.')->group(function () {
@@ -141,6 +143,17 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('/', [HandoverHistoryController::class, 'index'])->name('index');
         Route::get('ekspor', [HandoverHistoryController::class, 'exportCsv'])->name('export');
         Route::post('{handoverLog}/batalkan', [HandoverHistoryController::class, 'cancel'])->name('cancel');
+    });
+
+    // Modul 10: Laporan Toko CS (Layar 19) & Laporan Keuangan & Audit Admin (Layar 20)
+    Route::middleware('role:cs,admin')->prefix('laporan/toko')->name('cs.store-report.')->group(function () {
+        Route::get('/', [StoreReportController::class, 'index'])->name('index');
+        Route::get('ekspor', [StoreReportController::class, 'export'])->name('export');
+    });
+
+    Route::middleware('role:admin')->prefix('laporan/keuangan')->name('admin.financial-report.')->group(function () {
+        Route::get('/', [FinancialReportController::class, 'index'])->name('index');
+        Route::get('ekspor', [FinancialReportController::class, 'export'])->name('export');
     });
 
     Route::middleware('role:admin')->prefix('pengaturan')->name('admin.')->group(function () {

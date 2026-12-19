@@ -54,11 +54,11 @@
 - [x] **Layar 12 — Retur Masuk (Gudang — Retur Sederhana):** Konfirmasi kondisi barang (`Layak jual` -> stok +1, `Tidak layak`, `Tidak sampai` >14 hari), tanpa tampilkan harga jual/laba *(Teruji PHPUnit & `npm run build`)*
 
 ### 1.5 Dashboard Dasar & Audit Log (Fase 1)
-- [ ] **Layar 8 — Dashboard Admin (Dasar):** Omzet bersih, HPP, rincian biaya, laba bersih, margin, peringkat CS, perlu perhatian, nilai persediaan (HPP aktif)
-- [ ] **Layar 14 — Dashboard CS:** Ringkasan hari ini & bulan ini (akumulasi toko milik sendiri), daftar Perlu Tindakan
-- [ ] **Layar 15 — Dashboard Gudang:** Beban kerja per kurir & sesi jemputan, tugas hari ini
-- [ ] **Layar 19 — Laporan Toko (CS):** Performa per toko milik CS, rasio retur, penanda ongkir retur belum diisi
-- [ ] **Layar 20 — Laporan Keuangan & Audit Log (Admin):** Pemisahan laba selesai vs sedang dikirim, tabel audit log (before/after)
+- [x] **Layar 8 — Dashboard Admin (Dasar):** Omzet bersih, HPP, rincian biaya, laba bersih, margin, peringkat CS & Operator Iklan, perlu perhatian, produk terlaris, nilai persediaan (HPP aktif), ekspor CSV/XLSX *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 14 — Dashboard CS:** Ringkasan hari ini & bulan ini (akumulasi toko milik sendiri), kontribusi laba, tabel per toko, daftar Perlu Tindakan *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 15 — Dashboard Gudang:** Beban kerja per kurir & sesi jemputan, hitung mundur sesi WIB, tugas hari ini (tanpa harga jual/laba) *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 19 — Laporan Toko (CS):** Performa per toko milik CS, rasio retur, rincian alasan retur, rumus profit bersih, penanda ongkir retur belum diisi, ekspor CSV/XLSX *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 20 — Laporan Keuangan & Audit Log (Admin):** Pemisahan laba selesai vs sedang dikirim, per platform, realisasi retur & iklan vs patokan, tabel audit log (before/after), tab retur/serah terima manual/order peringatan, ekspor Excel/CSV *(Teruji PHPUnit & `npm run build`)*
 
 ---
 
