@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\HandoverHistoryController;
 use App\Http\Controllers\Admin\OrderCorrectionController;
 use App\Http\Controllers\Admin\OrderWarningController;
 use App\Http\Controllers\Admin\PrintSettingController;
+use App\Http\Controllers\Admin\ReconciliationController;
 use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\Ads\AdsController;
 use App\Http\Controllers\CS\BulkOrderController;
@@ -131,6 +132,13 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::prefix('koreksi-order')->name('admin.order-correction.')->group(function () {
             Route::get('{order}', [OrderCorrectionController::class, 'show'])->name('show');
             Route::post('{order}', [OrderCorrectionController::class, 'store'])->name('store');
+        });
+
+        Route::prefix('rekonsiliasi')->name('admin.reconciliation.')->group(function () {
+            Route::get('/', [ReconciliationController::class, 'index'])->name('index');
+            Route::post('unggah', [ReconciliationController::class, 'upload'])->name('upload');
+            Route::post('simpan', [ReconciliationController::class, 'store'])->name('store');
+            Route::post('ekspor', [ReconciliationController::class, 'export'])->name('export');
         });
     });
 

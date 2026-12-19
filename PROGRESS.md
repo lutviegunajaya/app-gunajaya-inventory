@@ -81,7 +81,7 @@
 - [ ] **Layar 20 (Pembaruan Audit & Laporan):** Tambah bagian Realisasi Retur vs Patokan 9% & ekspor Excel lengkap
 
 ### 2.3 Rekonsiliasi Pencairan Dana
-- [ ] **Layar 27 — Rekonsiliasi Pencairan Dana (Admin):** Unggah CSV/XLSX laporan penghasilan Shopee/TikTok Shop, pencocokan otomatis (Cocok, Selisih, Ditahan Retur, Tidak ada di aplikasi), ekspor selisih CSV
+- [x] **Layar 27 — Rekonsiliasi Pencairan Dana (Admin):** Unggah CSV/XLSX laporan penghasilan Shopee/TikTok Shop, pencocokan otomatis (Cocok, Selisih, Ditahan Retur, Tidak ada di aplikasi), ekspor selisih CSV *(Teruji PHPUnit & `npm run build`)*
 
 ---
 
