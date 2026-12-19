@@ -34,13 +34,13 @@
 - [x] **Layar 40 — Buat Order dengan Scan (Pop up CS):** Pencarian cepat via scanner HID / kamera HP *(Teruji `tsc --noEmit` & `npm run build`)*
 - [x] **Layar 35 — Edit Order (CS):** Hanya sebelum `Proses Packing`; HPP item lama tetap *snapshot*, item baru pakai HPP aktif; alasan edit wajib *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
 - [x] **Layar 6 — Bulk Order CSV/XLSX (CS):** 1 impor = 1 toko, auto-detect koma/titik koma, maks 2.000 baris, *all-or-nothing* per `no_pesanan`, opsi isi harga saran, unduh baris gagal + riwayat impor *(Teruji PHPUnit, `tsc --noEmit` & `npm run build`)*
-- [ ] **Layar 4 — Penjualan (CS & Admin):** Kartu ringkasan (laba pesanan selesai vs sedang dikirim), tab status + `Perlu Dipantau` (>7 hari / lewat sesi), kelompokkan per toko/CS
-- [ ] **Layar 32 — Ubah Status Massal CSV/XLSX (CS):** Per toko, tolak status `Sedang Dikirim` & order luar toko, riwayat impor
-- [ ] **Layar 22 — Rincian Order (Pop up CS):** Detail item, rincian biaya & laba estimasi, riwayat status paralel
-- [ ] **Layar 28 — Tandai Retur (Pop up CS — Retur Sederhana):** Alasan retur, default penanggung ongkir (per platform), input ongkir penjual (opsional + penanda belum diisi)
-- [ ] **Layar 23 — Order Peringatan (Admin):** Daftar order rugi & margin rendah, filter, tandai ditinjau
-- [ ] **Layar 42 — Rincian Order (Pop up Admin):** Detail order + tindak lanjut tinjauan admin + tombol ke Koreksi Order
-- [ ] **Layar 29 — Koreksi Order (Admin, Breadcrumb):** Buka kunci `Pesanan Selesai`, ubah item/harga pasca-packing, koreksi status & ongkir retur, alasan wajib + pratinjau audit log
+- [x] **Layar 4 — Penjualan (CS & Admin):** Kartu ringkasan (laba pesanan selesai vs sedang dikirim), tab status + `Perlu Dipantau` (>7 hari / lewat sesi), kelompokkan per toko/CS *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 32 — Ubah Status Massal CSV/XLSX (CS):** Per toko, tolak status `Sedang Dikirim` & order luar toko, riwayat impor *(Teruji PHPUnit Queue & `npm run build`)*
+- [x] **Layar 22 — Rincian Order (Pop up CS):** Detail item, rincian biaya & laba estimasi, riwayat status paralel *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 28 — Tandai Retur (Pop up CS — Retur Sederhana):** Alasan retur, default penanggung ongkir (per platform), input ongkir penjual (opsional + penanda belum diisi) *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 23 — Order Peringatan (Admin):** Daftar order rugi & margin rendah, filter, tandai ditinjau *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 42 — Rincian Order (Pop up Admin):** Detail order + tindak lanjut tinjauan admin + tombol ke Koreksi Order *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 29 — Koreksi Order (Admin, Breadcrumb):** Buka kunci `Pesanan Selesai`, ubah item/harga pasca-packing, koreksi status & ongkir retur, alasan wajib + pratinjau audit log *(Teruji PHPUnit & `npm run build`)*
 
 ### 1.4 Operasional Gudang (Desktop & HP)
 - [x] **Layar 2 — Antrean Gudang:** Tab status (`Semua`, `Menunggu Packing`, `Proses Packing`, `Diterima Kurir`), kolom `Produk (ringkas)`, hitung mundur sesi jemputan, *select all* lintas filter *(Teruji PHPUnit & `npm run build`)*

@@ -5,7 +5,11 @@ use App\Http\Controllers\Admin\FeeSettingController;
 use App\Http\Controllers\Admin\HandoverHistoryController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\UserStoreController;
+use App\Http\Controllers\Admin\OrderCorrectionController;
+use App\Http\Controllers\Admin\OrderWarningController;
 use App\Http\Controllers\CS\BulkOrderController;
+use App\Http\Controllers\CS\BulkStatusController;
+use App\Http\Controllers\SalesController;
 use App\Http\Controllers\CS\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\Warehouse\HandoverController;
@@ -95,6 +99,34 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('hp', [HandoverController::class, 'mobile'])->name('mobile');
         Route::post('validasi-scan', [HandoverController::class, 'validateScan'])->name('validate-scan');
         Route::post('/', [HandoverController::class, 'store'])->name('store');
+    });
+
+    // Modul 8: Penjualan, Rincian Order, Ubah Status Massal, Order Peringatan & Koreksi Order
+    Route::middleware('role:admin,cs')->prefix('penjualan')->name('sales.')->group(function () {
+        Route::get('/', [SalesController::class, 'index'])->name('index');
+        Route::get('ubah-status-massal', [BulkStatusController::class, 'index'])->name('bulk-status.index');
+        Route::get('ubah-status-massal/template', [BulkStatusController::class, 'downloadTemplate'])->name('bulk-status.template');
+        Route::post('ubah-status-massal/pratinjau', [BulkStatusController::class, 'preview'])->name('bulk-status.preview');
+        Route::post('ubah-status-massal/konfirmasi', [BulkStatusController::class, 'confirm'])->name('bulk-status.confirm');
+        Route::get('ubah-status-massal/{bulkImport}/baris-gagal', [BulkStatusController::class, 'downloadErrors'])->name('bulk-status.errors');
+
+        Route::post('ubah-status-massal-pilihan', [SalesController::class, 'bulkUpdateStatus'])->name('bulk-update');
+        Route::get('{order}/rincian', [SalesController::class, 'show'])->name('show');
+        Route::post('{order}/status', [SalesController::class, 'updateStatus'])->name('update-status');
+        Route::post('{order}/retur', [SalesController::class, 'markReturn'])->name('mark-return');
+    });
+
+    Route::middleware('role:admin')->group(function () {
+        Route::prefix('order-peringatan')->name('admin.order-warnings.')->group(function () {
+            Route::get('/', [OrderWarningController::class, 'index'])->name('index');
+            Route::post('{order}/tinjau', [OrderWarningController::class, 'review'])->name('review');
+            Route::get('ekspor', [OrderWarningController::class, 'exportCsv'])->name('export');
+        });
+
+        Route::prefix('koreksi-order')->name('admin.order-correction.')->group(function () {
+            Route::get('{order}', [OrderCorrectionController::class, 'show'])->name('show');
+            Route::post('{order}', [OrderCorrectionController::class, 'store'])->name('store');
+        });
     });
 
     // Modul 7: Riwayat Serah Terima & Pembatalan (Layar 46)
