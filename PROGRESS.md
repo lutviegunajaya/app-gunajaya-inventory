@@ -43,11 +43,11 @@
 - [ ] **Layar 29 — Koreksi Order (Admin, Breadcrumb):** Buka kunci `Pesanan Selesai`, ubah item/harga pasca-packing, koreksi status & ongkir retur, alasan wajib + pratinjau audit log
 
 ### 1.4 Operasional Gudang (Desktop & HP)
-- [ ] **Layar 2 — Antrean Gudang:** Tab status (`Semua`, `Menunggu Packing`, `Proses Packing`, `Diterima Kurir`), kolom `Produk (ringkas)`, hitung mundur sesi jemputan, *select all* lintas filter
-- [ ] **Layar 3 — Rincian Barang / Picking List (Pop up):** Akumulasi urut rak, tab Per Pesanan, hitung ulang saat dibuka (abaikan order batal), salin WhatsApp, cetak/PDF A4, tombol Mulai Packing massal
-- [ ] **Layar 7 — Packing Desktop (Breadcrumb):** Scan barcode barang (cocokkan SKU & qty, alarm salah barang), input/scan resi, cetak label/slip, Selesai Packing
-- [ ] **Layar 25 — Packing HP:** Tampilan responsif kamera HP (ZXing/HTTPS) untuk scan barang & resi
-- [ ] **Layar 31 — Pratinjau Cetak (Gudang):** Label resi (A6 / 80×100), slip packing (80/58 mm), label barcode produk, Rincian Barang A4
+- [x] **Layar 2 — Antrean Gudang:** Tab status (`Semua`, `Menunggu Packing`, `Proses Packing`, `Diterima Kurir`), kolom `Produk (ringkas)`, hitung mundur sesi jemputan, *select all* lintas filter *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 3 — Rincian Barang / Picking List (Pop up):** Akumulasi urut rak, tab Per Pesanan, hitung ulang saat dibuka (abaikan order batal), salin WhatsApp, cetak/PDF A4, tombol Mulai Packing massal *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 7 — Packing Desktop (Breadcrumb):** Scan barcode barang (cocokkan SKU & qty, alarm salah barang), input/scan resi, cetak label/slip, Selesai Packing *(Teruji PHPUnit & `npm run build`)*
+- [x] **Layar 25 — Packing HP:** Tampilan responsif kamera HP (ZXing/HTTPS) untuk scan barang & resi *(Teruji `npm run build`)*
+- [x] **Layar 31 — Pratinjau Cetak (Gudang):** Label resi (A6 / 80×100), slip packing (80/58 mm), label barcode produk, Rincian Barang A4 *(Teruji `npm run build`)*
 - [ ] **Layar 5 — Serah Terima Kurir (Desktop):** Per kurir & sesi, scan beruntun nomor pesanan/resi, validasi status/kurir/resi/duplikat, tombol massal `Tandai Diterima Kurir (n)` (potong stok fisik & ubah status ke `Sedang Dikirim`), cadangan Ketik & Tandai Manual (alasan wajib)
 - [ ] **Layar 21 — Scan Serah Terima (HP):** Mode kamera beruntun + senter + suara/kilat warna (uji Android & iPhone)
 - [ ] **Layar 46 — Riwayat Serah Terima & Pembatalan (Admin):** Filter cara (Scan/Ketik/Manual), ekspor CSV, fitur Batalkan Serah Terima (alasan wajib, kembalikan stok & status)

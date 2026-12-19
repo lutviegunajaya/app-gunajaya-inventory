@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\CS\BulkOrderController;
 use App\Http\Controllers\CS\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\Warehouse\QueueController;
 use App\Http\Controllers\Warehouse\StockController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -72,6 +73,18 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('opname', [StockController::class, 'storeOpname'])->name('opname.store');
         Route::get('cari-produk', [StockController::class, 'lookupProduct'])->name('lookup');
         Route::get('kartu-stok/ekspor', [StockController::class, 'exportMovements'])->name('movements.export');
+    });
+
+    // Modul 6: Antrean Gudang & Packing (Layar 2, 3, 7, 25, 31)
+    Route::middleware('role:admin,gudang')->prefix('gudang/antrean')->name('warehouse.queue.')->group(function () {
+        Route::get('/', [QueueController::class, 'index'])->name('index');
+        Route::post('rincian-barang', [QueueController::class, 'pickingList'])->name('picking-list');
+        Route::post('mulai-packing', [QueueController::class, 'startPacking'])->name('start-packing');
+        Route::get('{order}/packing', [QueueController::class, 'showPacking'])->name('packing');
+        Route::post('{order}/scan', [QueueController::class, 'scanItem'])->name('scan');
+        Route::post('{order}/resi', [QueueController::class, 'updateTracking'])->name('tracking');
+        Route::post('{order}/selesai-packing', [QueueController::class, 'completePacking'])->name('complete-packing');
+        Route::get('{order}/cetak', [QueueController::class, 'printPreview'])->name('print');
     });
 
     Route::middleware('role:admin')->prefix('pengaturan')->name('admin.')->group(function () {
