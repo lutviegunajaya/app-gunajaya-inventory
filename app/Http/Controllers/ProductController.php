@@ -676,4 +676,47 @@ class ProductController extends Controller
             'tiers' => $tiers,
         ];
     }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1'],
+            'product_ids.*' => ['integer', 'exists:products,id'],
+        ]);
+
+        $ids = array_values(array_unique($validated['product_ids']));
+
+        $blockedProductIds = \App\Models\OrderItem::query()
+            ->whereIn('product_id', $ids)
+            ->whereHas('order', fn ($q) => $q->whereNotIn('status_pesanan', ['selesai', 'dibatalkan', 'retur']))
+            ->distinct()
+            ->pluck('product_id')
+            ->all();
+
+        $deletableIds = array_values(array_diff($ids, $blockedProductIds));
+
+        if (empty($deletableIds)) {
+            return back()->with('error', 'Produk terpilih tidak dapat dihapus karena masih terikat pada pesanan aktif.');
+        }
+
+        $deletedCount = 0;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($deletableIds, &$deletedCount) {
+            $products = Product::whereIn('id', $deletableIds)->get();
+            foreach ($products as $product) {
+                $product->delete();
+                $deletedCount++;
+            }
+        });
+
+        app(\App\Services\CacheInvalidationService::class)->invalidateStock();
+
+        if (! empty($blockedProductIds)) {
+            return back()->with(
+                'warning',
+                "{$deletedCount} produk berhasil dihapus. ".count($blockedProductIds).' produk dilewati karena masih terikat pada pesanan aktif.'
+            );
+        }
+
+        return back()->with('success', "{$deletedCount} produk berhasil dihapus.");
+    }
 }

@@ -57,6 +57,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
             Route::post('{product}/toggle', [ProductController::class, 'toggleActive'])->name('toggle');
             Route::post('{product}/saran-hpp/{hppHistory}/terapkan', [ProductController::class, 'applyHppSuggestion'])->name('hpp.apply');
             Route::post('{product}/saran-hpp/{hppHistory}/abaikan', [ProductController::class, 'ignoreHppSuggestion'])->name('hpp.ignore');
+            Route::post('hapus-massal', [ProductController::class, 'bulkDestroy'])->name('bulk-destroy');
         });
 
         Route::get('{product}', [ProductController::class, 'show'])->name('show');
@@ -125,6 +126,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('ubah-status-massal/{bulkImport}/baris-gagal', [BulkStatusController::class, 'downloadErrors'])->name('bulk-status.errors');
 
         Route::post('ubah-status-massal-pilihan', [SalesController::class, 'bulkUpdateStatus'])->name('bulk-update');
+        Route::post('hapus-massal', [SalesController::class, 'bulkDestroy'])->name('bulk-destroy');
         Route::get('{order}/rincian', [SalesController::class, 'show'])->name('show');
         Route::post('{order}/status', [SalesController::class, 'updateStatus'])->name('update-status');
         Route::post('{order}/retur', [SalesController::class, 'markReturn'])->name('mark-return');
@@ -223,6 +225,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('/input', [AdsController::class, 'storeSpend'])->name('store-spend');
         Route::post('/preview', [AdsController::class, 'previewImpact'])->name('preview');
         Route::post('/impor-csv', [AdsController::class, 'importCsv'])->name('import-csv');
+        Route::post('/hapus-massal', [AdsController::class, 'bulkDestroy'])->name('bulk-destroy');
         Route::get('/template-csv', [AdsController::class, 'downloadTemplate'])->name('template-csv');
         Route::get('/rekap-toko', [AdsController::class, 'storeRecap'])->name('store-recap');
         Route::get('/laporan-mingguan', [AdsController::class, 'weeklyReport'])->middleware('role:admin')->name('weekly-report');

@@ -1,16 +1,26 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatPercent, formatRupiah } from '@/utils/format';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, FileSpreadsheet, Megaphone } from 'lucide-react';
-import React from 'react';
+import { AlertTriangle, FileSpreadsheet, Megaphone, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
 
 interface AdRow {
+    ad_cost_id: number | null;
     store_id: number;
     store_name: string;
     platform: string;
@@ -44,6 +54,21 @@ interface Props {
 }
 
 export default function AdsIndex({ adDate, operatorId, operators, stores, rows, summary, alerts }: Props) {
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+
+    const selectableIds = rows.map((r) => r.ad_cost_id).filter((id): id is number => id !== null);
+    const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id));
+
+    const toggleSelectAll = (checked: boolean) => {
+        setSelectedIds(checked ? selectableIds : []);
+    };
+
+    const toggleSelect = (id: number, checked: boolean) => {
+        setSelectedIds((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)));
+    };
+
     const form = useForm({
         store_id: stores[0]?.id ? String(stores[0].id) : '',
         ad_date: adDate,
@@ -198,12 +223,36 @@ export default function AdsIndex({ adDate, operatorId, operators, stores, rows, 
                     </Card>
                 </div>
 
+                {/* Bulk Selection Bar */}
+                {selectedIds.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-900 px-4 py-2.5 text-white">
+                        <span className="text-sm font-semibold">{selectedIds.length} data iklan dipilih</span>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => setDeleteDialogOpen(true)}
+                        >
+                            <Trash2 className="mr-1 h-3.5 w-3.5" />
+                            Hapus Terpilih ({selectedIds.length})
+                        </Button>
+                    </div>
+                )}
+
                 {/* Table */}
                 <Card>
                     <CardContent className="p-0">
                         <table className="w-full text-sm">
                             <thead className="border-b bg-muted/50">
                                 <tr>
+                                    <th className="w-10 px-4 py-3 text-left">
+                                        <Checkbox
+                                            checked={allSelected}
+                                            disabled={selectableIds.length === 0}
+                                            onCheckedChange={(checked) => toggleSelectAll(Boolean(checked))}
+                                            aria-label="Pilih semua biaya iklan"
+                                        />
+                                    </th>
                                     <th className="px-4 py-3 text-left font-medium">Toko</th>
                                     <th className="px-4 py-3 text-left font-medium">Operator</th>
                                     <th className="px-4 py-3 font-medium text-right">Spend</th>
@@ -218,7 +267,7 @@ export default function AdsIndex({ adDate, operatorId, operators, stores, rows, 
                             <tbody className="divide-y">
                                 {rows.length === 0 ? (
                                     <tr>
-                                        <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
+                                        <td colSpan={10} className="px-4 py-8 text-center text-muted-foreground">
                                             <Megaphone className="mx-auto mb-2 h-8 w-8 opacity-40" />
                                             Belum ada data iklan untuk tanggal ini.
                                         </td>
@@ -226,6 +275,17 @@ export default function AdsIndex({ adDate, operatorId, operators, stores, rows, 
                                 ) : (
                                     rows.map((row) => (
                                         <tr key={row.store_id} className={row.is_cut_loss ? 'bg-red-50/70' : ''}>
+                                            <td className="px-4 py-3">
+                                                {row.ad_cost_id !== null && (
+                                                    <Checkbox
+                                                        checked={selectedIds.includes(row.ad_cost_id)}
+                                                        onCheckedChange={(checked) =>
+                                                            toggleSelect(row.ad_cost_id!, Boolean(checked))
+                                                        }
+                                                        aria-label={`Pilih ${row.store_name}`}
+                                                    />
+                                                )}
+                                            </td>
                                             <td className="px-4 py-3 font-medium">{row.store_name}</td>
                                             <td className="px-4 py-3">{row.operator_name}</td>
                                             <td className="px-4 py-3 text-right">{formatRupiah(row.spend)}</td>
@@ -284,6 +344,49 @@ export default function AdsIndex({ adDate, operatorId, operators, stores, rows, 
                     </p>
                 </div>
             </div>
+
+            <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Konfirmasi Hapus Biaya Iklan Terpilih</DialogTitle>
+                        <DialogDescription>
+                            Anda akan menghapus <strong>{selectedIds.length}</strong> data biaya iklan terpilih. Perhitungan ROAS, alokasi biaya iklan di detail pesanan, dan laporan terkait akan langsung diperbarui.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isDeleting}
+                            onClick={() => setDeleteDialogOpen(false)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={isDeleting}
+                            onClick={() => {
+                                setIsDeleting(true);
+                                router.post(
+                                    '/iklan/hapus-massal',
+                                    { ad_cost_ids: selectedIds },
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => {
+                                            setSelectedIds([]);
+                                            setDeleteDialogOpen(false);
+                                        },
+                                        onFinish: () => setIsDeleting(false),
+                                    },
+                                );
+                            }}
+                        >
+                            {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }

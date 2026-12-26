@@ -92,6 +92,7 @@ class AdReportService
             $totalBudgetCap += $adCost && $adCost->daily_budget_cap ? (float) $adCost->daily_budget_cap : 0.0;
 
             $rows[] = [
+                'ad_cost_id' => $adCost?->id,
                 'store_id' => $store->id,
                 'store_name' => $store->name,
                 'platform' => $store->platform,

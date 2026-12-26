@@ -226,4 +226,35 @@ class AdsController extends Controller
             'report' => $report,
         ]);
     }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'ad_cost_ids' => ['required', 'array', 'min:1'],
+            'ad_cost_ids.*' => ['integer', 'exists:ad_costs,id'],
+        ]);
+
+        $ids = array_values(array_unique($validated['ad_cost_ids']));
+        $deletedCount = 0;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($ids, $user, &$deletedCount) {
+            $adCosts = AdCost::whereIn('id', $ids)->get();
+
+            foreach ($adCosts as $adCost) {
+                if ($user->role === 'operator_iklan' && ! $user->canAccessStore($adCost->store_id)) {
+                    abort(403, 'Anda tidak memiliki akses ke toko ini.');
+                }
+                $adCost->delete();
+                $deletedCount++;
+            }
+        });
+
+        app(\App\Services\CacheInvalidationService::class)->bump(
+            \App\Services\CacheInvalidationService::DOMAIN_ADS,
+            \App\Services\CacheInvalidationService::DOMAIN_ORDERS
+        );
+
+        return back()->with('success', "{$deletedCount} data biaya iklan berhasil dihapus.");
+    }
 }

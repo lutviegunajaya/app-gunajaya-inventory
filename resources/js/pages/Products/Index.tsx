@@ -5,6 +5,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -26,6 +34,7 @@ import {
     Plus,
     Printer,
     Search,
+    Trash2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -114,6 +123,8 @@ export default function ProductsIndex({
     const [search, setSearch] = useState(filters.search ?? '');
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [selectAllFiltered, setSelectAllFiltered] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [scanModalOpen, setScanModalOpen] = useState(false);
 
     useEffect(() => {
@@ -373,6 +384,17 @@ export default function ProductsIndex({
                                 <Download className="mr-1 h-3.5 w-3.5" />
                                 Ekspor
                             </Button>
+                            {canEdit && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => setDeleteDialogOpen(true)}
+                                >
+                                    <Trash2 className="mr-1 h-3.5 w-3.5" />
+                                    Hapus Terpilih ({selectedIds.length})
+                                </Button>
+                            )}
                         </div>
                     </div>
                 )}
@@ -608,6 +630,50 @@ export default function ProductsIndex({
                     applyFilters({ search: code });
                 }}
             />
+
+            <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Konfirmasi Hapus Produk Terpilih</DialogTitle>
+                        <DialogDescription>
+                            Anda akan menghapus <strong>{selectedIds.length}</strong> produk terpilih. Produk yang masih terikat pada pesanan aktif akan dilewati otomatis, sedangkan riwayat transaksi lama tetap aman.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isDeleting}
+                            onClick={() => setDeleteDialogOpen(false)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={isDeleting}
+                            onClick={() => {
+                                setIsDeleting(true);
+                                router.post(
+                                    '/produk/hapus-massal',
+                                    { product_ids: selectedIds },
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => {
+                                            setSelectedIds([]);
+                                            setSelectAllFiltered(false);
+                                            setDeleteDialogOpen(false);
+                                        },
+                                        onFinish: () => setIsDeleting(false),
+                                    },
+                                );
+                            }}
+                        >
+                            {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }

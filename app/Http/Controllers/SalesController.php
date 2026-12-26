@@ -324,4 +324,61 @@ class SalesController extends Controller
 
         return back()->with('success', "Order {$order->no_pesanan} berhasil ditandai sebagai Retur.");
     }
+
+    public function bulkDestroy(Request $request, \App\Services\StockService $stockService): RedirectResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1'],
+            'order_ids.*' => ['integer', 'exists:orders,id'],
+        ]);
+
+        $ids = array_values(array_unique($validated['order_ids']));
+        $deletedCount = 0;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($ids, $user, $stockService, &$deletedCount) {
+            $orders = Order::with('items')->whereIn('id', $ids)->get();
+
+            foreach ($orders as $order) {
+                Gate::authorize('update', $order);
+
+                if (! in_array($order->status_pesanan, ['dibatalkan', 'retur'], true)) {
+                    $items = $order->items->map(fn ($item) => [
+                        'product_id' => $item->product_id,
+                        'qty' => $item->qty,
+                    ])->all();
+
+                    if ($order->status_gudang === 'diterima_kurir') {
+                        $stockService->restoreHandoverStock(
+                            $items,
+                            Order::class,
+                            $order->id,
+                            $user->id,
+                            "Hapus order {$order->no_pesanan}"
+                        );
+                    } else {
+                        $stockService->releaseStock(
+                            $items,
+                            Order::class,
+                            $order->id,
+                            $user->id,
+                            "Hapus order {$order->no_pesanan}"
+                        );
+                    }
+                }
+
+                $order->items()->delete();
+                $order->statusLogs()->delete();
+                $order->delete();
+                $deletedCount++;
+            }
+        });
+
+        app(\App\Services\CacheInvalidationService::class)->bump(
+            \App\Services\CacheInvalidationService::DOMAIN_ORDERS,
+            \App\Services\CacheInvalidationService::DOMAIN_STOCK
+        );
+
+        return back()->with('success', "{$deletedCount} order berhasil dihapus.");
+    }
 }
