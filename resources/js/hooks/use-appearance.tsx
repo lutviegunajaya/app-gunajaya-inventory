@@ -1,46 +1,48 @@
-import { useEffect, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
 
-export type Appearance = 'light' | 'dark' | 'system';
+export type Appearance = 'light' | 'dark';
 
-const prefersDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+interface AuthPageProps {
+    auth?: {
+        user?: {
+            theme?: Appearance;
+        } | null;
+    };
+    [key: string]: unknown;
+}
 
-const applyTheme = (appearance: Appearance) => {
-    const isDark = appearance === 'dark' || (appearance === 'system' && prefersDark());
-
-    document.documentElement.classList.toggle('dark', isDark);
-};
-
-const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-const handleSystemThemeChange = () => {
-    const currentAppearance = localStorage.getItem('appearance') as Appearance;
-    applyTheme(currentAppearance || 'system');
+export const applyTheme = (appearance: Appearance) => {
+    document.documentElement.classList.toggle('dark', appearance === 'dark');
 };
 
 export function initializeTheme() {
-    const savedAppearance = (localStorage.getItem('appearance') as Appearance) || 'system';
-
-    applyTheme(savedAppearance);
-
-    // Add the event listener for system theme changes...
-    mediaQuery.addEventListener('change', handleSystemThemeChange);
+    // Theme is controlled by auth.user.theme from the database (set in app.blade.php & Inertia).
+    // Clear any legacy localStorage appearance key so it never interferes.
+    if (typeof window !== 'undefined') {
+        localStorage.removeItem('appearance');
+    }
 }
 
 export function useAppearance() {
-    const [appearance, setAppearance] = useState<Appearance>('system');
-
-    const updateAppearance = (mode: Appearance) => {
-        setAppearance(mode);
-        localStorage.setItem('appearance', mode);
-        applyTheme(mode);
-    };
+    const { props } = usePage<AuthPageProps>();
+    const appearance: Appearance = props.auth?.user?.theme === 'dark' ? 'dark' : 'light';
 
     useEffect(() => {
-        const savedAppearance = localStorage.getItem('appearance') as Appearance | null;
-        updateAppearance(savedAppearance || 'system');
+        applyTheme(appearance);
+    }, [appearance]);
 
-        return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
-    }, []);
+    const updateAppearance = (mode: Appearance) => {
+        applyTheme(mode);
+        router.patch(
+            '/user/theme',
+            { theme: mode },
+            {
+                preserveScroll: true,
+                preserveState: true,
+            },
+        );
+    };
 
     return { appearance, updateAppearance };
 }

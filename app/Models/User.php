@@ -21,6 +21,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'theme',
         'is_active',
         'must_change_password',
         'failed_login_attempts',

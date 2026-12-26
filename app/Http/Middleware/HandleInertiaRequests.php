@@ -65,6 +65,7 @@ class HandleInertiaRequests extends Middleware
                     'email' => $user->email,
                     'role' => $user->role,
                     'role_label' => $user->roleLabel(),
+                    'theme' => $user->theme ?? 'light',
                     'is_active' => $user->is_active,
                     'must_change_password' => $user->must_change_password,
                     'assigned_stores' => $assignedStores,

@@ -13,11 +13,15 @@ export function AppSidebar() {
     const navGroups = user ? getNavigationForRole(user.role) : [];
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
+        <Sidebar
+            collapsible="icon"
+            variant="floating"
+            className="border-0 bg-transparent p-3 [&>[data-slot=sidebar-inner]]:rounded-xl [&>[data-slot=sidebar-inner]]:border-0 [&>[data-slot=sidebar-inner]]:bg-gradient-to-b [&>[data-slot=sidebar-inner]]:from-[#3E3D45] [&>[data-slot=sidebar-inner]]:to-[#191919] [&>[data-slot=sidebar-inner]]:text-white [&>[data-slot=sidebar-inner]]:shadow-xl"
+        >
+            <SidebarHeader className="border-b border-white/10 pb-3">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
+                        <SidebarMenuButton size="lg" asChild className="text-white hover:bg-white/10 hover:text-white">
                             <Link href="/dashboard" prefetch>
                                 <AppLogo />
                             </Link>
@@ -26,18 +30,18 @@ export function AppSidebar() {
                 </SidebarMenu>
                 {user && (
                     <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
-                        <Badge variant="secondary" className="w-full justify-center text-xs font-medium">
+                        <Badge variant="secondary" className="w-full justify-center border border-white/15 bg-white/10 text-xs font-medium text-white">
                             {user.role_label}
                         </Badge>
                     </div>
                 )}
             </SidebarHeader>
 
-            <SidebarContent>
+            <SidebarContent className="py-2">
                 <NavMain groups={navGroups} />
             </SidebarContent>
 
-            <SidebarFooter>
+            <SidebarFooter className="border-t border-white/10 pt-2">
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

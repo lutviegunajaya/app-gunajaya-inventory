@@ -2,8 +2,23 @@
 
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+
+Route::middleware(['auth'])->group(function () {
+    Route::patch('user/theme', function (Request $request) {
+        $validated = $request->validate([
+            'theme' => ['required', 'string', 'in:light,dark'],
+        ]);
+
+        $request->user()->update([
+            'theme' => $validated['theme'],
+        ]);
+
+        return back();
+    })->name('user.theme.update');
+});
 
 Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::redirect('settings', 'settings/profile');
