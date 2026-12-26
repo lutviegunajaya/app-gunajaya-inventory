@@ -132,7 +132,7 @@ export function ErrorState({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-7 border-red-300 bg-white px-2 text-xs text-red-900 hover:bg-red-100"
+                            className="h-7 border-red-300 bg-background px-2 text-xs text-red-900 hover:bg-red-100"
                             onClick={handleCopy}
                         >
                             {copied ? (
@@ -153,7 +153,7 @@ export function ErrorState({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-7 border-red-300 bg-white text-xs text-red-900 hover:bg-red-100"
+                            className="h-7 border-red-300 bg-background text-xs text-red-900 hover:bg-red-100"
                             onClick={onRetry}
                         >
                             <RefreshCw className="mr-1 h-3 w-3" />

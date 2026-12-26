@@ -143,12 +143,12 @@ export default function HandoverHistoryIndex({
                         type="date"
                         value={filters.date}
                         onChange={(e) => applyFilter({ date: e.target.value })}
-                        className="w-40 bg-white"
+                        className="w-40 bg-background"
                     />
                     <select
                         value={filters.courier_id ?? ''}
                         onChange={(e) => applyFilter({ courier_id: e.target.value ? Number(e.target.value) : null })}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
+                        className="h-9 rounded-md border border-border bg-background px-3 text-sm"
                     >
                         <option value="">Kurir: semua</option>
                         {couriers.map((c) => (
@@ -160,7 +160,7 @@ export default function HandoverHistoryIndex({
                     <select
                         value={filters.session ?? ''}
                         onChange={(e) => applyFilter({ session: e.target.value || null })}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
+                        className="h-9 rounded-md border border-border bg-background px-3 text-sm"
                     >
                         <option value="">Sesi: semua</option>
                         <option value="12:00">12.00</option>
@@ -169,7 +169,7 @@ export default function HandoverHistoryIndex({
                     <select
                         value={filters.user_id ?? ''}
                         onChange={(e) => applyFilter({ user_id: e.target.value ? Number(e.target.value) : null })}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
+                        className="h-9 rounded-md border border-border bg-background px-3 text-sm"
                     >
                         <option value="">Petugas: semua</option>
                         {staff.map((s) => (
@@ -181,7 +181,7 @@ export default function HandoverHistoryIndex({
                     <select
                         value={filters.method ?? ''}
                         onChange={(e) => applyFilter({ method: e.target.value || null })}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
+                        className="h-9 rounded-md border border-border bg-background px-3 text-sm"
                     >
                         <option value="">Cara: semua</option>
                         <option value="scan">Scan</option>
@@ -192,21 +192,21 @@ export default function HandoverHistoryIndex({
                         value={filters.search}
                         onChange={(e) => applyFilter({ search: e.target.value })}
                         placeholder="Cari no. pesanan atau resi"
-                        className="min-w-[220px] flex-1 bg-white"
+                        className="min-w-[220px] flex-1 bg-background"
                     />
                 </div>
 
                 {/* 3 Kartu Ringkasan */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="rounded-xl border border-border bg-card p-4">
                         <div className="text-2xl font-bold text-slate-900">{summary.handed_over_count}</div>
                         <div className="text-xs text-slate-500">diserahkan hari ini</div>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="rounded-xl border border-border bg-card p-4">
                         <div className="text-2xl font-bold text-slate-900">{summary.manual_count}</div>
                         <div className="text-xs text-slate-500">cara Manual (perlu dicek)</div>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="rounded-xl border border-border bg-card p-4">
                         <div className="text-2xl font-bold text-slate-900">{summary.cancelled_count}</div>
                         <div className="text-xs text-slate-500">dibatalkan admin</div>
                     </div>
@@ -214,7 +214,7 @@ export default function HandoverHistoryIndex({
 
                 {/* Tabel & Panel Pembatalan */}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    <div className={`${selectedRow ? 'lg:col-span-2' : 'lg:col-span-3'} rounded-xl border border-slate-200 bg-white`}>
+                    <div className={`${selectedRow ? 'lg:col-span-2' : 'lg:col-span-3'} rounded-xl border border-border bg-card`}>
                         {logs.data.length === 0 ? (
                             <div className="p-6">
                                 <EmptyState
@@ -312,7 +312,7 @@ export default function HandoverHistoryIndex({
                         <div className="space-y-4">
                             <form
                                 onSubmit={handleCancelSubmit}
-                                className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+                                className="rounded-xl border border-border bg-card p-4 space-y-3"
                             >
                                 <div>
                                     <h3 className="font-semibold text-slate-900">Batalkan serah terima</h3>
@@ -357,7 +357,7 @@ export default function HandoverHistoryIndex({
                                 </div>
                             </form>
 
-                            <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
+                            <div className="rounded-xl border border-border bg-card p-4 text-xs text-slate-600">
                                 <div className="font-semibold text-slate-900">Syarat</div>
                                 <p className="mt-1">
                                     Tidak bisa dibatalkan jika pesanan sudah Pesanan Selesai atau Retur; koreksi lewat

@@ -4,7 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatPercent, formatRupiah } from '@/utils/format';
+import { MaterialKpiCard } from '@/components/material-kpi-card';
 import { Head, Link, router } from '@inertiajs/react';
+import { Banknote, Megaphone, Target, TrendingUp } from 'lucide-react';
 import React from 'react';
 
 interface Props {
@@ -75,42 +77,45 @@ export default function AdsDashboard({ dashboard, sortBy }: Props) {
                 </div>
 
                 {/* KPI */}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">Spend iklan</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{formatRupiah(summary.total_spend)}</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">Omzet bersih</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{formatRupiah(summary.total_net_gmv)}</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">Profit bersih</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{formatRupiah(summary.total_net_profit)}</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">ROAS Real akumulasi</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{formatPercent(summary.total_roas, 1).replace('%', 'x')}</div>
-                            <p className="text-xs text-muted-foreground">
-                                prima {formatPercent(summary.prima_roas, 2).replace('%', 'x')} · BEP {formatPercent(summary.bep_roas, 2).replace('%', 'x')}
-                            </p>
-                        </CardContent>
-                    </Card>
+                <div className="grid grid-cols-1 gap-x-4 gap-y-8 pt-6 md:grid-cols-4">
+                    <MaterialKpiCard
+                        title="Spend Iklan"
+                        value={formatRupiah(summary.total_spend)}
+                        icon={Megaphone}
+                        variant="charcoal"
+                        footer={<span>Total biaya iklan periode ini</span>}
+                    />
+                    <MaterialKpiCard
+                        title="Omzet Bersih"
+                        value={formatRupiah(summary.total_net_gmv)}
+                        icon={Banknote}
+                        variant="blue"
+                        footer={<span>Akumulasi {dashboard.store_count} toko</span>}
+                    />
+                    <MaterialKpiCard
+                        title="Profit Bersih"
+                        value={formatRupiah(summary.total_net_profit)}
+                        valueClassName={
+                            summary.total_net_profit < 0
+                                ? 'text-red-600 dark:text-red-400'
+                                : undefined
+                        }
+                        icon={TrendingUp}
+                        variant={summary.total_net_profit < 0 ? 'rose' : 'emerald'}
+                        footer={<span>Laba bersih setelah biaya iklan</span>}
+                    />
+                    <MaterialKpiCard
+                        title="ROAS Real Akumulasi"
+                        value={formatPercent(summary.total_roas, 1).replace('%', 'x')}
+                        icon={Target}
+                        variant="amber"
+                        footer={
+                            <span>
+                                Prima {formatPercent(summary.prima_roas, 2).replace('%', 'x')} · BEP{' '}
+                                {formatPercent(summary.bep_roas, 2).replace('%', 'x')}
+                            </span>
+                        }
+                    />
                 </div>
 
                 {/* Rekomendasi */}

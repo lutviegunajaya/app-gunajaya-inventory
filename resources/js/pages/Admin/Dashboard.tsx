@@ -26,8 +26,9 @@ import {
     formatRupiah,
     formatSignedRupiah,
 } from '@/utils/format';
+import { MaterialKpiCard } from '@/components/material-kpi-card';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronRight, Download, RefreshCw } from 'lucide-react';
+import { Banknote, ChevronRight, Download, Package, Percent, Receipt, RefreshCw, TrendingUp } from 'lucide-react';
 
 interface StoreProfitRow {
     store_id: number;
@@ -310,69 +311,65 @@ export default function AdminDashboard({
                 )}
 
                 {/* 5 KPI Summary Cards */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-xl font-bold tabular-nums">
-                                {formatRupiah(summary.net_gmv)}
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">omzet bersih</div>
-                        </CardContent>
-                    </Card>
+                <div className="grid gap-x-4 gap-y-8 pt-6 sm:grid-cols-2 lg:grid-cols-5">
+                    <MaterialKpiCard
+                        title="Omzet Bersih"
+                        value={formatRupiah(summary.net_gmv)}
+                        icon={Banknote}
+                        variant="blue"
+                        footer={<span>Akumulasi periode terpilih</span>}
+                    />
 
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-xl font-bold tabular-nums">
-                                {formatRupiah(summary.total_hpp)}
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">HPP terjual</div>
-                        </CardContent>
-                    </Card>
+                    <MaterialKpiCard
+                        title="HPP Terjual"
+                        value={formatRupiah(summary.total_hpp)}
+                        icon={Package}
+                        variant="charcoal"
+                        footer={<span>Harga pokok penjualan</span>}
+                    />
 
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-xl font-bold tabular-nums">
-                                {formatRupiah(summary.total_costs)}
-                            </div>
-                            <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                biaya: platform {formatRupiah(summary.platform_fee)} · tetap {formatRupiah(summary.fixed_fee_total)} · iklan {formatRupiah(summary.ad_spend)} · retur {formatRupiah(summary.return_loss)}
-                            </div>
-                        </CardContent>
-                    </Card>
+                    <MaterialKpiCard
+                        title="Total Biaya"
+                        value={formatRupiah(summary.total_costs)}
+                        icon={Receipt}
+                        variant="amber"
+                        footer={
+                            <span className="line-clamp-2 leading-relaxed">
+                                platform {formatRupiah(summary.platform_fee)} · tetap {formatRupiah(summary.fixed_fee_total)} · iklan {formatRupiah(summary.ad_spend)} · retur {formatRupiah(summary.return_loss)}
+                            </span>
+                        }
+                    />
 
-                    <Card>
-                        <CardContent className="p-4">
-                            <div
-                                className={`text-xl font-bold tabular-nums ${
-                                    summary.net_profit < 0 ? 'text-red-600' : ''
-                                }`}
-                            >
-                                {formatRupiah(summary.net_profit)}
-                            </div>
-                            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <span>laba bersih</span>
+                    <MaterialKpiCard
+                        title="Laba Bersih"
+                        value={formatRupiah(summary.net_profit)}
+                        valueClassName={summary.net_profit < 0 ? 'text-red-600 dark:text-red-400' : undefined}
+                        icon={TrendingUp}
+                        variant={summary.net_profit < 0 ? 'rose' : 'emerald'}
+                        footer={
+                            <div className="flex items-center justify-between gap-2">
+                                <span>Status perhitungan</span>
                                 <Badge
                                     variant="secondary"
                                     className={
                                         summary.is_final
-                                            ? 'bg-emerald-100 text-emerald-800'
-                                            : 'bg-amber-100 text-amber-800'
+                                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                                     }
                                 >
                                     {summary.is_final ? 'Final' : 'Sementara'}
                                 </Badge>
                             </div>
-                        </CardContent>
-                    </Card>
+                        }
+                    />
 
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-xl font-bold tabular-nums">
-                                {formatPercent(summary.margin_pct)}
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">margin</div>
-                        </CardContent>
-                    </Card>
+                    <MaterialKpiCard
+                        title="Margin"
+                        value={formatPercent(summary.margin_pct)}
+                        icon={Percent}
+                        variant="emerald"
+                        footer={<span>Rasio laba terhadap omzet</span>}
+                    />
                 </div>
 
                 {/* Row 2: Laba per toko & Perlu perhatian */}

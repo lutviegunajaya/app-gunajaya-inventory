@@ -4,8 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { formatInteger } from '@/utils/format';
+import { MaterialKpiCard } from '@/components/material-kpi-card';
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Clock, PackageCheck, PackageOpen, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface CourierSessionRow {
@@ -109,41 +110,36 @@ export default function WarehouseDashboard({
                 </div>
 
                 {/* 4 Top KPI Cards */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-2xl font-bold tabular-nums">
-                                {formatInteger(counts.menunggu_packing)}
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">Menunggu Packing</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-2xl font-bold tabular-nums">
-                                {formatInteger(counts.proses_packing)}
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">Proses Packing</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="text-2xl font-bold tabular-nums">
-                                {formatInteger(counts.diterima_kurir)}
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">Diterima Kurir (hari ini)</div>
-                        </CardContent>
-                    </Card>
-                    <Card className="border-amber-200 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/20">
-                        <CardContent className="p-4">
-                            <div className="font-mono text-2xl font-bold tabular-nums text-amber-900 dark:text-amber-200">
-                                {countdown}
-                            </div>
-                            <div className="mt-1 text-xs text-amber-800 dark:text-amber-300">
-                                ke sesi {nextSession.label} WIB
-                            </div>
-                        </CardContent>
-                    </Card>
+                <div className="grid gap-x-4 gap-y-8 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+                    <MaterialKpiCard
+                        title="Menunggu Packing"
+                        value={formatInteger(counts.menunggu_packing)}
+                        icon={PackageOpen}
+                        variant="charcoal"
+                        footer={<span>Antrean siap dikemas</span>}
+                    />
+                    <MaterialKpiCard
+                        title="Proses Packing"
+                        value={formatInteger(counts.proses_packing)}
+                        icon={PackageCheck}
+                        variant="blue"
+                        footer={<span>Sedang dikerjakan</span>}
+                    />
+                    <MaterialKpiCard
+                        title="Diterima Kurir"
+                        value={formatInteger(counts.diterima_kurir)}
+                        icon={Truck}
+                        variant="emerald"
+                        footer={<span>Serah terima hari ini</span>}
+                    />
+                    <MaterialKpiCard
+                        title={`Sesi ${nextSession.label} WIB`}
+                        value={<span className="font-mono">{countdown}</span>}
+                        valueClassName="text-amber-700 dark:text-amber-300"
+                        icon={Clock}
+                        variant="amber"
+                        footer={<span>Hitung mundur jemputan berikutnya</span>}
+                    />
                 </div>
 
                 {/* Per kurir & sesi + Tugas hari ini */}

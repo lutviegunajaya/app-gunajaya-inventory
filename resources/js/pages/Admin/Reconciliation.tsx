@@ -256,7 +256,7 @@ export default function Reconciliation({ history }: Props) {
                             value={platform}
                             onValueChange={(v) => setPlatform(v as 'shopee' | 'tiktok_shop')}
                         >
-                            <SelectTrigger className="w-36 bg-white">
+                            <SelectTrigger className="w-36 bg-background">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

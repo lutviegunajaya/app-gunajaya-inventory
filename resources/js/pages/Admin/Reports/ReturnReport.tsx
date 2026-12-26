@@ -127,7 +127,7 @@ export default function ReturnReport({ report, stores }: Props) {
                                 setStartDate(e.target.value);
                                 applyFilter({ start_date: e.target.value });
                             }}
-                            className="h-9 w-40 bg-white"
+                            className="h-9 w-40 bg-background"
                         />
                         <span className="text-sm text-slate-500">s/d</span>
                         <Input
@@ -137,7 +137,7 @@ export default function ReturnReport({ report, stores }: Props) {
                                 setEndDate(e.target.value);
                                 applyFilter({ end_date: e.target.value });
                             }}
-                            className="h-9 w-40 bg-white"
+                            className="h-9 w-40 bg-background"
                         />
                     </div>
                     <select
@@ -146,7 +146,7 @@ export default function ReturnReport({ report, stores }: Props) {
                             setStoreId(e.target.value);
                             applyFilter({ store_id: e.target.value });
                         }}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
+                        className="h-9 rounded-md border border-border bg-background px-3 text-sm text-slate-700"
                     >
                         <option value="">Toko: semua</option>
                         {stores.map((s) => (
@@ -161,7 +161,7 @@ export default function ReturnReport({ report, stores }: Props) {
                             setPlatform(e.target.value);
                             applyFilter({ platform: e.target.value });
                         }}
-                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
+                        className="h-9 rounded-md border border-border bg-background px-3 text-sm text-slate-700"
                     >
                         <option value="">Platform: semua</option>
                         <option value="shopee">Shopee</option>

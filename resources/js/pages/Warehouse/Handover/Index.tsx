@@ -387,7 +387,7 @@ export default function HandoverIndex({
                                     className={`rounded-xl border p-4 text-left transition ${
                                         isActive
                                             ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600'
-                                            : 'border-slate-200 bg-white hover:border-slate-300'
+                                            : 'border-border bg-background hover:border-slate-300'
                                     }`}
                                 >
                                     <div className="text-xs font-medium text-slate-500">
@@ -428,7 +428,7 @@ export default function HandoverIndex({
                             value={scanQuery}
                             onChange={(e) => setScanQuery(e.target.value)}
                             placeholder="Scan nomor pesanan (atau resi) lalu Enter · kolom selalu aktif, scanner USB/Bluetooth mengetik"
-                            className="h-11 border-slate-300 bg-white pr-24 font-mono text-sm"
+                            className="h-11 border-border bg-background pr-24 font-mono text-sm"
                             autoFocus
                         />
                         {scanning && (
@@ -476,7 +476,7 @@ export default function HandoverIndex({
                 )}
 
                 {/* Tabel Daftar Scan Sesi Ini */}
-                <div className="rounded-xl border border-slate-200 bg-white">
+                <div className="rounded-xl border border-border bg-card">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
                         <div className="flex items-center gap-2">
                             <h2 className="font-semibold text-slate-900">

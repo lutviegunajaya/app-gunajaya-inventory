@@ -4,8 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { formatInteger, formatPercent, formatRupiah } from '@/utils/format';
+import { MaterialKpiCard } from '@/components/material-kpi-card';
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { AlertTriangle, Banknote, ChevronRight, ShoppingBag, TrendingUp } from 'lucide-react';
 
 interface ProfitContribution {
     store_id: number;
@@ -116,47 +117,48 @@ export default function CsDashboard({
                 ) : (
                     <>
                         {/* 4 Top KPI Cards */}
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <Card>
-                                <CardContent className="p-4">
-                                    <div className="text-2xl font-bold tabular-nums">
-                                        {formatInteger(todaySummary.orders_count)}
-                                    </div>
-                                    <div className="mt-1 text-xs text-muted-foreground">order hari ini</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent className="p-4">
-                                    <div className="text-2xl font-bold tabular-nums">
-                                        {formatRupiah(todaySummary.net_gmv)}
-                                    </div>
-                                    <div className="mt-1 text-xs text-muted-foreground">omzet hari ini</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent className="p-4">
-                                    <div
-                                        className={`text-2xl font-bold tabular-nums ${
-                                            todaySummary.uncompleted_profit < 0 ? 'text-red-600' : ''
-                                        }`}
-                                    >
-                                        {formatRupiah(todaySummary.uncompleted_profit)}
-                                    </div>
-                                    <div className="mt-1 text-xs text-muted-foreground">
-                                        laba hari ini (pesanan belum selesai)
-                                    </div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent className="p-4">
-                                    <Link href="/penjualan?tab=perlu_dipantau" className="block hover:opacity-80">
-                                        <div className="text-2xl font-bold tabular-nums text-amber-700">
-                                            {formatInteger(todaySummary.monitor_count)}
-                                        </div>
-                                        <div className="mt-1 text-xs text-muted-foreground">perlu dipantau</div>
-                                    </Link>
-                                </CardContent>
-                            </Card>
+                        <div className="grid gap-x-4 gap-y-8 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+                            <MaterialKpiCard
+                                title="Order Hari Ini"
+                                value={formatInteger(todaySummary.orders_count)}
+                                icon={ShoppingBag}
+                                variant="charcoal"
+                                footer={<span>Total pesanan masuk hari ini</span>}
+                            />
+                            <MaterialKpiCard
+                                title="Omzet Hari Ini"
+                                value={formatRupiah(todaySummary.net_gmv)}
+                                icon={Banknote}
+                                variant="blue"
+                                footer={<span>Akumulasi {assignedStoreCount} toko</span>}
+                            />
+                            <MaterialKpiCard
+                                title="Laba Hari Ini"
+                                value={formatRupiah(todaySummary.uncompleted_profit)}
+                                valueClassName={
+                                    todaySummary.uncompleted_profit < 0
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : undefined
+                                }
+                                icon={TrendingUp}
+                                variant={todaySummary.uncompleted_profit < 0 ? 'rose' : 'emerald'}
+                                footer={<span>Pesanan belum selesai</span>}
+                            />
+                            <Link href="/penjualan?tab=perlu_dipantau" className="block">
+                                <MaterialKpiCard
+                                    title="Perlu Dipantau"
+                                    value={formatInteger(todaySummary.monitor_count)}
+                                    valueClassName="text-amber-700 dark:text-amber-400"
+                                    icon={AlertTriangle}
+                                    variant="amber"
+                                    footer={
+                                        <span className="inline-flex items-center gap-1 font-medium text-primary">
+                                            Lihat daftar pesanan <ChevronRight className="h-3.5 w-3.5" />
+                                        </span>
+                                    }
+                                    className="h-full"
+                                />
+                            </Link>
                         </div>
 
                         {/* Banner Performa Akumulasi Bulan Ini */}
