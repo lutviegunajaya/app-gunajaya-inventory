@@ -31,7 +31,7 @@ File backup lokal yang lebih tua dari **14 hari** akan dihapus otomatis.
 1. Buka dashboard **aaPanel** -> menu **Cron**.
 2. Pilih **Task Type**: `Shell Script`.
 3. **Name**: `Backup Gunajaya Inventory`.
-4. **Execute Cycle**: `Every Day` pada jam `02:00` (atau sesuai kebutuhan trafik rendah).
+4. **Execute Cycle**: `Every Day` pada jam `02:00` WIB (pastikan timezone VPS/aaPanel sudah disetel ke `Asia/Jakarta` / WIB; script `backup-vps.sh` juga sudah memaksa `TZ="Asia/Jakarta"`).
 5. **Script Content**:
    ```bash
    /bin/bash /www/wwwroot/app-gunajaya-inventory/scripts/backup-vps.sh

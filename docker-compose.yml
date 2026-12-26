@@ -10,6 +10,7 @@ services:
       - ./:/var/www/html
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini:ro
     environment:
+      TZ: Asia/Jakarta
       APP_ENV: ${APP_ENV:-local}
       DB_CONNECTION: pgsql
       DB_HOST: postgres
@@ -40,6 +41,7 @@ services:
       - ./:/var/www/html
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini:ro
     environment:
+      TZ: Asia/Jakarta
       APP_ENV: ${APP_ENV:-local}
       DB_CONNECTION: pgsql
       DB_HOST: postgres
@@ -70,6 +72,7 @@ services:
       - ./:/var/www/html
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini:ro
     environment:
+      TZ: Asia/Jakarta
       APP_ENV: ${APP_ENV:-local}
       DB_CONNECTION: pgsql
       DB_HOST: postgres
@@ -115,6 +118,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME:-gunajaya}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
       TZ: Asia/Jakarta
+      PGTZ: Asia/Jakarta
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

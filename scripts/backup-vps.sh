@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export TZ="Asia/Jakarta"
 
 # ==============================================================================
 # Script Backup Otomatis Gunajaya Inventory (aaPanel + Docker)
