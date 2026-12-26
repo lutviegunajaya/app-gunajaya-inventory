@@ -13,6 +13,7 @@ import {
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
+import { formatDate } from '@/lib/date';
 import { formatDateWIB, formatRupiah } from '@/utils/format';
 import { Head, Link, router } from '@inertiajs/react';
 import { Download, Edit3, History, PackageOpen, Printer, X } from 'lucide-react';
@@ -101,16 +102,6 @@ interface ShowProps {
     stockCard: StockCardRow[];
     wholesaleHppLimit: number;
     canEdit: boolean;
-}
-
-function formatDateOnlyWIB(date: string | null): string {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
 }
 
 export default function ProductShow({
@@ -417,7 +408,7 @@ export default function ProductShow({
                                                     {receiptRows.map((row) => (
                                                         <tr key={row.id}>
                                                             <td className="px-4 py-2.5 whitespace-nowrap">
-                                                                {formatDateOnlyWIB(row.date)}
+                                                                {formatDate(row.date)}
                                                             </td>
                                                             <td className="px-4 py-2.5">{row.type_label}</td>
                                                             <td

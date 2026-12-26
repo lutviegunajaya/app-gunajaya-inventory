@@ -44,14 +44,8 @@ export function formatPlatformLabel(platform: string): string {
     }
 }
 
+import { formatDateTime } from '@/lib/date';
+
 export function formatDateWIB(date: string | Date): string {
-    const parsed = typeof date === 'string' ? new Date(date) : date;
-    return parsed.toLocaleString('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
+    return formatDateTime(date);
 }
