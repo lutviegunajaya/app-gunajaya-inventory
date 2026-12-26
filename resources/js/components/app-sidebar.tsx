@@ -21,7 +21,11 @@ export function AppSidebar() {
             <SidebarHeader className="border-b border-white/10 pb-3">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild className="text-white hover:bg-white/10 hover:text-white">
+                        <SidebarMenuButton
+                            size="lg"
+                            asChild
+                            className="h-auto items-center gap-2.5 overflow-visible py-2 text-white hover:bg-white/10 hover:text-white"
+                        >
                             <Link href="/dashboard" prefetch>
                                 <AppLogo />
                             </Link>
