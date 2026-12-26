@@ -76,6 +76,7 @@ class AdSyncService
         });
 
         SyncAdSpendJob::dispatch($adCost->store_id, $adCost->ad_date->toDateString());
+        app(CacheInvalidationService::class)->invalidateAds();
 
         return $adCost;
     }
@@ -94,7 +95,7 @@ class AdSyncService
 
             $orders = Order::where('store_id', $storeId)
                 ->whereDate('tanggal', $adDate)
-                ->whereNotIn('marketplace_status', ['dibatalkan', 'retur'])
+                ->whereNotIn('status_pesanan', ['dibatalkan', 'retur'])
                 ->lockForUpdate()
                 ->get();
 

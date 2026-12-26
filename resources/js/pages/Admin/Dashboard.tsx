@@ -27,7 +27,7 @@ import {
     formatSignedRupiah,
 } from '@/utils/format';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronRight, Download } from 'lucide-react';
+import { ChevronRight, Download, RefreshCw } from 'lucide-react';
 
 interface StoreProfitRow {
     store_id: number;
@@ -265,6 +265,21 @@ export default function AdminDashboard({
                                 aria-label="Tanggal akhir"
                             />
                         </div>
+
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                router.get(
+                                    '/dashboard',
+                                    { ...filters, refresh: 1 },
+                                    { preserveState: true, preserveScroll: true, replace: true },
+                                )
+                            }
+                            title="Hitung ulang data terbaru"
+                        >
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            Refresh Data
+                        </Button>
 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>

@@ -154,7 +154,7 @@ class ReconciliationService
      */
     public function saveResult(User $user, array $payload): Reconciliation
     {
-        return DB::transaction(function () use ($user, $payload) {
+        $reconciliation = DB::transaction(function () use ($user, $payload) {
             $summary = $payload['summary'];
 
             $reconciliation = Reconciliation::create([
@@ -207,6 +207,11 @@ class ReconciliationService
 
             return $reconciliation;
         });
+
+        app(CacheInvalidationService::class)->invalidateReconciliation();
+        app(CacheInvalidationService::class)->invalidateOrders();
+
+        return $reconciliation;
     }
 
     /**

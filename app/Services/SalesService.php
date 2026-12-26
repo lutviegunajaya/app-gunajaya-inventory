@@ -23,7 +23,7 @@ class SalesService
      */
     public function updateOrderStatus(Order $order, string $newStatus, ?string $reason, User $user): Order
     {
-        return DB::transaction(function () use ($order, $newStatus, $reason, $user) {
+        $updated = DB::transaction(function () use ($order, $newStatus, $reason, $user) {
             $order = Order::with('items')->lockForUpdate()->findOrFail($order->id);
             $oldStatus = $order->status_pesanan;
 
@@ -105,6 +105,10 @@ class SalesService
 
             return $order->fresh();
         });
+
+        app(CacheInvalidationService::class)->invalidateOrders();
+
+        return $updated;
     }
 
     /**
@@ -112,7 +116,7 @@ class SalesService
      */
     public function markReturn(Order $order, array $data, User $user): Order
     {
-        return DB::transaction(function () use ($order, $data, $user) {
+        $updated = DB::transaction(function () use ($order, $data, $user) {
             $order = Order::with('orderReturn')->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status_pesanan === 'dibatalkan') {
@@ -188,5 +192,9 @@ class SalesService
 
             return $order->fresh(['orderReturn']);
         });
+
+        app(CacheInvalidationService::class)->invalidateOrders();
+
+        return $updated;
     }
 }

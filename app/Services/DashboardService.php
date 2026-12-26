@@ -14,6 +14,7 @@ use App\Models\StockOpname;
 use App\Models\Store;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService
@@ -22,6 +23,7 @@ class DashboardService
         protected ReportService $reportService,
         protected PricingService $pricingService,
         protected AuditLogService $auditLogService,
+        protected CacheInvalidationService $cacheInvalidation,
     ) {}
 
     /**
@@ -30,7 +32,7 @@ class DashboardService
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function getAdminDashboard(array $filters): array
+    public function getAdminDashboard(array $filters, bool $refresh = false): array
     {
         $range = $this->reportService->resolveDateRange(
             $filters['period'] ?? null,
@@ -42,6 +44,30 @@ class DashboardService
         $dateTo = $range['date_to'];
         $csSort = ($filters['cs_sort'] ?? 'profit') === 'gmv' ? 'gmv' : 'profit';
         $adsSort = ($filters['ads_sort'] ?? 'profit') === 'gmv' ? 'gmv' : 'profit';
+
+        $version = $this->cacheInvalidation->versionSuffix([
+            CacheInvalidationService::DOMAIN_ORDERS,
+            CacheInvalidationService::DOMAIN_STOCK,
+            CacheInvalidationService::DOMAIN_ADS,
+            CacheInvalidationService::DOMAIN_RECONCILIATION,
+        ]);
+        $cacheKey = "dashboard:admin:{$dateFrom}:{$dateTo}:{$csSort}:{$adsSort}:{$version}";
+
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, 300, function () use ($range, $dateFrom, $dateTo, $csSort, $adsSort) {
+            return $this->computeAdminDashboard($range, $dateFrom, $dateTo, $csSort, $adsSort);
+        });
+    }
+
+    /**
+     * @param  array{period: string, date_from: string, date_to: string, label: string}  $range
+     * @return array<string, mixed>
+     */
+    protected function computeAdminDashboard(array $range, string $dateFrom, string $dateTo, string $csSort, string $adsSort): array
+    {
 
         $agg = $this->reportService->aggregatePeriodFinancials($dateFrom, $dateTo, null);
         $globalFee = $this->pricingService->getActiveFeeSetting(null);
@@ -259,7 +285,27 @@ class DashboardService
      *
      * @return array<string, mixed>
      */
-    public function getCsDashboard(User $user): array
+    public function getCsDashboard(User $user, bool $refresh = false): array
+    {
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $today = $nowWib->toDateString();
+        $version = $this->cacheInvalidation->versionSuffix([
+            CacheInvalidationService::DOMAIN_ORDERS,
+            CacheInvalidationService::DOMAIN_ADS,
+        ]);
+        $cacheKey = "dashboard:cs:{$user->id}:{$today}:{$version}";
+
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, 300, fn () => $this->computeCsDashboard($user));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function computeCsDashboard(User $user): array
     {
         $nowWib = Carbon::now('Asia/Jakarta');
         $today = $nowWib->toDateString();
@@ -482,7 +528,26 @@ class DashboardService
      *
      * @return array<string, mixed>
      */
-    public function getWarehouseDashboard(): array
+    public function getWarehouseDashboard(bool $refresh = false): array
+    {
+        $today = Carbon::now('Asia/Jakarta')->toDateString();
+        $version = $this->cacheInvalidation->versionSuffix([
+            CacheInvalidationService::DOMAIN_ORDERS,
+            CacheInvalidationService::DOMAIN_STOCK,
+        ]);
+        $cacheKey = "dashboard:warehouse:{$today}:{$version}";
+
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, 300, fn () => $this->computeWarehouseDashboard());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function computeWarehouseDashboard(): array
     {
         $nowWib = Carbon::now('Asia/Jakarta');
         $today = $nowWib->toDateString();

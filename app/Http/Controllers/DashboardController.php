@@ -17,25 +17,26 @@ class DashboardController extends Controller
     public function index(DashboardFilterRequest $request): Response
     {
         $user = $request->user();
+        $refresh = $request->boolean('refresh');
 
         if ($user->isAdmin()) {
             return Inertia::render(
                 'Admin/Dashboard',
-                $this->dashboardService->getAdminDashboard($request->validated()),
+                $this->dashboardService->getAdminDashboard($request->validated(), $refresh),
             );
         }
 
         if ($user->isCs()) {
             return Inertia::render(
                 'CS/Dashboard',
-                $this->dashboardService->getCsDashboard($user),
+                $this->dashboardService->getCsDashboard($user, $refresh),
             );
         }
 
         if ($user->isGudang()) {
             return Inertia::render(
                 'Warehouse/Dashboard',
-                $this->dashboardService->getWarehouseDashboard(),
+                $this->dashboardService->getWarehouseDashboard($refresh),
             );
         }
 

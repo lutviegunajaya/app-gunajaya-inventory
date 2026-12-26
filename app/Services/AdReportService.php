@@ -52,8 +52,8 @@ class AdReportService
             ->keyBy('store_id');
 
         $orders = Order::whereIn('store_id', $storeIds)
-            ->whereDate('order_date', $adDate)
-            ->where('marketplace_status', '!=', 'dibatalkan')
+            ->whereDate('tanggal', $adDate)
+            ->where('status_pesanan', '!=', 'dibatalkan')
             ->get()
             ->groupBy('store_id');
 
@@ -72,13 +72,13 @@ class AdReportService
         foreach ($stores as $store) {
             $adCost = $adCosts->get($store->id);
             $storeOrders = $orders->get($store->id, collect());
-            $activeOrders = $storeOrders->where('marketplace_status', '!=', 'retur');
-            $returnOrders = $storeOrders->where('marketplace_status', 'retur');
+            $activeOrders = $storeOrders->where('status_pesanan', '!=', 'retur');
+            $returnOrders = $storeOrders->where('status_pesanan', 'retur');
 
             $spend = $adCost ? (float) $adCost->spend : 0.0;
             $clicks = $adCost ? (int) $adCost->clicks : 0;
             $cpc = $clicks > 0 ? round($spend / $clicks) : 0;
-            $netGmv = (float) $activeOrders->sum('total_sales');
+            $netGmv = (float) $activeOrders->sum('total_jual');
             $returnLoss = (float) $returnOrders->sum('return_loss_total');
             $netProfit = $netGmv > 0
                 ? (float) $activeOrders->sum('net_profit') - $returnLoss
@@ -140,13 +140,15 @@ class AdReportService
         };
 
         $adCosts = AdCost::whereIn('store_id', $storeIds)
-            ->whereBetween('ad_date', [$startDate, $endDate])
+            ->whereDate('ad_date', '>=', $startDate)
+            ->whereDate('ad_date', '<=', $endDate)
             ->get()
             ->groupBy('store_id');
 
         $orders = Order::whereIn('store_id', $storeIds)
-            ->whereBetween('order_date', [$startDate, $endDate])
-            ->where('marketplace_status', '!=', 'dibatalkan')
+            ->whereDate('tanggal', '>=', $startDate)
+            ->whereDate('tanggal', '<=', $endDate)
+            ->where('status_pesanan', '!=', 'dibatalkan')
             ->get()
             ->groupBy('store_id');
 
@@ -163,11 +165,11 @@ class AdReportService
         foreach ($stores as $store) {
             $sAds = $adCosts->get($store->id, collect());
             $sOrders = $orders->get($store->id, collect());
-            $active = $sOrders->where('marketplace_status', '!=', 'retur');
-            $returns = $sOrders->where('marketplace_status', 'retur');
+            $active = $sOrders->where('status_pesanan', '!=', 'retur');
+            $returns = $sOrders->where('status_pesanan', 'retur');
 
             $spend = (float) $sAds->sum('spend');
-            $netGmv = (float) $active->sum('total_sales');
+            $netGmv = (float) $active->sum('total_jual');
             $returnLoss = (float) $returns->sum('return_loss_total');
             $netProfit = $netGmv > 0
                 ? (float) $active->sum('net_profit') - $returnLoss
@@ -259,26 +261,28 @@ class AdReportService
 
         $storeIds = $stores->pluck('id');
         $adCosts = AdCost::whereIn('store_id', $storeIds)
-            ->whereBetween('ad_date', [$startDate, $endDate])
+            ->whereDate('ad_date', '>=', $startDate)
+            ->whereDate('ad_date', '<=', $endDate)
             ->get()
             ->groupBy('store_id');
 
         $orders = Order::whereIn('store_id', $storeIds)
-            ->whereBetween('order_date', [$startDate, $endDate])
-            ->where('marketplace_status', '!=', 'dibatalkan')
+            ->whereDate('tanggal', '>=', $startDate)
+            ->whereDate('tanggal', '<=', $endDate)
+            ->where('status_pesanan', '!=', 'dibatalkan')
             ->get()
             ->groupBy('store_id');
 
         $rows = [];
         foreach ($stores as $store) {
             $sOrders = $orders->get($store->id, collect());
-            $active = $sOrders->where('marketplace_status', '!=', 'retur');
-            $returns = $sOrders->where('marketplace_status', 'retur');
+            $active = $sOrders->where('status_pesanan', '!=', 'retur');
+            $returns = $sOrders->where('status_pesanan', 'retur');
             $sAds = $adCosts->get($store->id, collect());
 
-            $grossGmv = (float) $sOrders->sum('total_sales');
-            $returnGmv = (float) $returns->sum('total_sales');
-            $netGmv = (float) $active->sum('total_sales');
+            $grossGmv = (float) $sOrders->sum('total_jual');
+            $returnGmv = (float) $returns->sum('total_jual');
+            $netGmv = (float) $active->sum('total_jual');
             $totalHpp = (float) $active->sum('total_hpp');
             $platformFee = (float) $active->sum('platform_fee_amount');
             $fixedFee = (float) $active->sum('marketplace_fixed_fee_snapshot');
@@ -330,9 +334,12 @@ class AdReportService
         $end = $start->copy()->addDays(6);
 
         $stores = Store::where('is_active', true)->orderBy('name')->get();
-        $adCosts = AdCost::whereBetween('ad_date', [$start->toDateString(), $end->toDateString()])->get();
-        $orders = Order::whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
-            ->where('marketplace_status', '!=', 'dibatalkan')
+        $adCosts = AdCost::whereDate('ad_date', '>=', $start->toDateString())
+            ->whereDate('ad_date', '<=', $end->toDateString())
+            ->get();
+        $orders = Order::whereDate('tanggal', '>=', $start->toDateString())
+            ->whereDate('tanggal', '<=', $end->toDateString())
+            ->where('status_pesanan', '!=', 'dibatalkan')
             ->get();
 
         $fee = $this->settingsService->getGlobalFeeSetting();
@@ -345,9 +352,9 @@ class AdReportService
         $dailyChart = [];
         for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
             $dStr = $d->toDateString();
-            $dayActive = $orders->filter(fn ($o) => $o->order_date->toDateString() === $dStr && $o->marketplace_status !== 'retur');
+            $dayActive = $orders->filter(fn ($o) => $o->tanggal->toDateString() === $dStr && $o->status_pesanan !== 'retur');
             $daySpend = (float) $adCosts->filter(fn ($a) => $a->ad_date->toDateString() === $dStr)->sum('spend');
-            $dayNetGmv = (float) $dayActive->sum('total_sales');
+            $dayNetGmv = (float) $dayActive->sum('total_jual');
             $dailyChart[] = [
                 'date' => $dStr,
                 'label' => $d->translatedFormat('D j'),
@@ -361,13 +368,13 @@ class AdReportService
         $storeRows = [];
         foreach ($stores as $store) {
             $sOrders = $orders->where('store_id', $store->id);
-            $active = $sOrders->where('marketplace_status', '!=', 'retur');
-            $returns = $sOrders->where('marketplace_status', 'retur');
+            $active = $sOrders->where('status_pesanan', '!=', 'retur');
+            $returns = $sOrders->where('status_pesanan', 'retur');
             $spend = (float) $adCosts->where('store_id', $store->id)->sum('spend');
 
-            $gmv = (float) $sOrders->sum('total_sales');
-            $returnGmv = (float) $returns->sum('total_sales');
-            $netGmv = (float) $active->sum('total_sales');
+            $gmv = (float) $sOrders->sum('total_jual');
+            $returnGmv = (float) $returns->sum('total_jual');
+            $netGmv = (float) $active->sum('total_jual');
             $returnLoss = (float) $returns->sum('return_loss_total');
             $netProfit = $netGmv > 0 ? (float) $active->sum('net_profit') - $returnLoss : -$spend - $returnLoss;
             $roasReal = $spend > 0 ? round($netGmv / $spend, 2) : 0.0;
@@ -392,7 +399,7 @@ class AdReportService
         $totalNetProfit = array_sum(array_column($storeRows, 'net_profit'));
         $totalRoas = $totalSpend > 0 ? round($totalNetGmv / $totalSpend, 2) : 0.0;
         $adBenchmarkAmount = round($totalGmv * ($adBenchmarkPct / 100));
-        $totalReturnLoss = (float) $orders->where('marketplace_status', 'retur')->sum('return_loss_total');
+        $totalReturnLoss = (float) $orders->where('status_pesanan', 'retur')->sum('return_loss_total');
         $returnBenchmarkAmount = round($totalGmv * ($returnBenchmarkPct / 100));
 
         return [

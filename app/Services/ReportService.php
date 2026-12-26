@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserStore;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class ReportService
 {
@@ -18,6 +19,7 @@ class ReportService
         protected PricingService $pricingService,
         protected SpreadsheetService $spreadsheetService,
         protected AuditLogService $auditLogService,
+        protected CacheInvalidationService $cacheInvalidation,
     ) {}
 
     /**
@@ -548,7 +550,28 @@ class ReportService
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function getCsStoreReport(User $user, array $filters): array
+    public function getCsStoreReport(User $user, array $filters, bool $refresh = false): array
+    {
+        $version = $this->cacheInvalidation->versionSuffix([
+            CacheInvalidationService::DOMAIN_ORDERS,
+            CacheInvalidationService::DOMAIN_ADS,
+        ]);
+        $today = Carbon::now('Asia/Jakarta')->toDateString();
+        $filterHash = md5((string) json_encode($filters));
+        $cacheKey = "report:cs_store:{$user->id}:{$today}:{$filterHash}:{$version}";
+
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, 600, fn () => $this->computeCsStoreReport($user, $filters));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    protected function computeCsStoreReport(User $user, array $filters): array
     {
         $assignedStores = Store::query()
             ->accessibleBy($user)
@@ -677,7 +700,30 @@ class ReportService
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function getAdminFinancialAuditReport(array $filters): array
+    public function getAdminFinancialAuditReport(array $filters, bool $refresh = false): array
+    {
+        $version = $this->cacheInvalidation->versionSuffix([
+            CacheInvalidationService::DOMAIN_ORDERS,
+            CacheInvalidationService::DOMAIN_STOCK,
+            CacheInvalidationService::DOMAIN_ADS,
+            CacheInvalidationService::DOMAIN_RECONCILIATION,
+        ]);
+        $today = Carbon::now('Asia/Jakarta')->toDateString();
+        $filterHash = md5((string) json_encode($filters));
+        $cacheKey = "report:admin_financial:{$today}:{$filterHash}:{$version}";
+
+        if ($refresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, 600, fn () => $this->computeAdminFinancialAuditReport($filters));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    protected function computeAdminFinancialAuditReport(array $filters): array
     {
         $nowWib = Carbon::now('Asia/Jakarta');
         $month = $filters['month'] ?? null;

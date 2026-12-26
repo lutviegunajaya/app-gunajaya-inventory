@@ -21,7 +21,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { formatPercent, formatRupiah } from '@/utils/format';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Download, Search } from 'lucide-react';
+import { Download, RefreshCw, Search } from 'lucide-react';
 import { useState } from 'react';
 
 interface PlatformRow {
@@ -267,6 +267,21 @@ export default function FinancialAudit({
                                 ))}
                             </SelectContent>
                         </Select>
+
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                router.get(
+                                    '/laporan/keuangan',
+                                    { ...filters, refresh: 1 },
+                                    { preserveState: true, preserveScroll: true, replace: true },
+                                )
+                            }
+                            title="Hitung ulang data terbaru"
+                        >
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            Refresh Data
+                        </Button>
 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>

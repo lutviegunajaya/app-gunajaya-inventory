@@ -191,6 +191,33 @@ class SalesController extends Controller
             'orderReturn',
         ]);
 
+        $adCostAllocated = (float) $order->ad_cost_allocated;
+        $isAdSynced = (bool) $order->is_ad_synced;
+        $netProfit = (float) $order->net_profit;
+        $marginPct = (float) $order->margin_pct;
+
+        if (! $isAdSynced && $order->tanggal && ! in_array($order->status_pesanan, ['dibatalkan', 'retur'], true)) {
+            $adCost = \App\Models\AdCost::where('store_id', $order->store_id)
+                ->whereDate('ad_date', $order->tanggal->toDateString())
+                ->first();
+
+            if ($adCost && (float) $adCost->spend > 0) {
+                $totalStoreGmv = (float) \App\Models\Order::where('store_id', $order->store_id)
+                    ->whereDate('tanggal', $order->tanggal->toDateString())
+                    ->whereNotIn('status_pesanan', ['dibatalkan', 'retur'])
+                    ->sum('total_jual');
+
+                if ($totalStoreGmv > 0) {
+                    $adCostAllocated = round(((float) $adCost->spend / $totalStoreGmv) * (float) $order->total_jual);
+                    $isAdSynced = true;
+                    $netProfit = $netProfit - $adCostAllocated;
+                    $marginPct = (float) $order->total_jual > 0
+                        ? round(($netProfit / (float) $order->total_jual) * 100, 2)
+                        : 0.0;
+                }
+            }
+        }
+
         return response()->json([
             'order' => [
                 'id' => $order->id,
@@ -210,11 +237,11 @@ class SalesController extends Controller
                 'platform_fee_amount' => (float) $order->platform_fee_amount,
                 'marketplace_fixed_fee_snapshot' => (float) $order->marketplace_fixed_fee_snapshot,
                 'packing_fee_snapshot' => (float) $order->packing_fee_snapshot,
-                'ad_cost_allocated' => (float) $order->ad_cost_allocated,
-                'is_ad_synced' => (bool) $order->is_ad_synced,
+                'ad_cost_allocated' => $adCostAllocated,
+                'is_ad_synced' => $isAdSynced,
                 'return_loss_total' => (float) $order->return_loss_total,
-                'net_profit' => (float) $order->net_profit,
-                'margin_pct' => (float) $order->margin_pct,
+                'net_profit' => $netProfit,
+                'margin_pct' => $marginPct,
                 'warning_type' => $order->warning_type,
                 'cs_warning_reason' => $order->cs_warning_reason,
                 'is_reviewed_by_admin' => (bool) $order->is_reviewed_by_admin,

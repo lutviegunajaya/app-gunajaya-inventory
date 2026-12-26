@@ -24,7 +24,10 @@ class FinancialReportController extends Controller
     {
         return Inertia::render(
             'Admin/Reports/FinancialAudit',
-            $this->reportService->getAdminFinancialAuditReport($request->validated()),
+            $this->reportService->getAdminFinancialAuditReport(
+                $request->validated(),
+                $request->boolean('refresh'),
+            ),
         );
     }
 

@@ -37,7 +37,7 @@ class OrderService
      */
     public function createOrder(array $data, int $actorId): Order
     {
-        return DB::transaction(function () use ($data, $actorId): Order {
+        $order = DB::transaction(function () use ($data, $actorId): Order {
             $storeId = (int) $data['store_id'];
             $noPesanan = trim((string) $data['no_pesanan']);
             $noResi = isset($data['no_resi']) && trim((string) $data['no_resi']) !== ''
@@ -255,6 +255,10 @@ class OrderService
 
             return $order->load(['items.product', 'store', 'courier']);
         });
+
+        app(CacheInvalidationService::class)->invalidateOrders();
+
+        return $order;
     }
 
     /**
@@ -273,7 +277,7 @@ class OrderService
      */
     public function updateOrder(Order $order, array $data, int $actorId): Order
     {
-        return DB::transaction(function () use ($order, $data, $actorId): Order {
+        $updated = DB::transaction(function () use ($order, $data, $actorId): Order {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::withoutGlobalScope('store')
                 ->where('id', $order->id)
@@ -511,5 +515,9 @@ class OrderService
 
             return $lockedOrder->load(['items.product', 'store', 'courier', 'statusLogs.user']);
         });
+
+        app(CacheInvalidationService::class)->invalidateOrders();
+
+        return $updated;
     }
 }

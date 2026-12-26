@@ -71,7 +71,7 @@ class ProductController extends Controller
                 'name' => $product->name,
                 'category' => $product->category,
                 'barcode' => $product->barcode,
-                'photo_url' => $product->photo_path ? Storage::disk('public')->url($product->photo_path) : null,
+                'photo_url' => $this->formatPhotoUrl($product->photo_path),
                 'location_code' => $product->location?->code,
                 'stock_physical' => $product->stock_physical,
                 'stock_reserved' => $product->stock_reserved,
@@ -289,7 +289,7 @@ class ProductController extends Controller
                 'name' => $product->name,
                 'category' => $product->category,
                 'barcode' => $product->barcode,
-                'photo_url' => $product->photo_path ? Storage::disk('public')->url($product->photo_path) : null,
+                'photo_url' => $this->formatPhotoUrl($product->photo_path),
                 'location_code' => $product->location?->code ?? '-',
                 'stock_physical' => $product->stock_physical,
                 'stock_reserved' => $product->stock_reserved,
@@ -377,7 +377,7 @@ class ProductController extends Controller
                 'name' => $product->name,
                 'category' => $product->category ?? '',
                 'barcode' => $product->barcode ?? '',
-                'photo_url' => $product->photo_path ? Storage::disk('public')->url($product->photo_path) : null,
+                'photo_url' => $this->formatPhotoUrl($product->photo_path),
                 'location_code' => $product->location?->code ?? '',
                 'stock_physical' => $product->stock_physical,
                 'stock_reserved' => $product->stock_reserved,
@@ -447,6 +447,20 @@ class ProductController extends Controller
         $this->productService->ignoreHppSuggestion($product, $hppHistory, $request->user()->id);
 
         return back()->with('success', 'Saran HPP diabaikan. HPP aktif tidak berubah.');
+    }
+
+    private function formatPhotoUrl(?string $photoPath): ?string
+    {
+        if (! $photoPath) {
+            return null;
+        }
+
+        $cleanPath = ltrim($photoPath, '/');
+        if (str_starts_with($cleanPath, 'storage/')) {
+            return '/' . $cleanPath;
+        }
+
+        return '/storage/' . $cleanPath;
     }
 
     public function generateBarcode(Request $request): JsonResponse
