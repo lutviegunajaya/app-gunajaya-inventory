@@ -33,11 +33,14 @@ export default function Login({ status }: LoginProps) {
     };
 
     return (
-        <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-[#1A2035] via-[#202940] to-[#111625] p-4">
+        <div
+            className="relative flex min-h-screen items-center justify-center bg-[#1A2035] bg-cover bg-center bg-no-repeat p-4"
+            style={{ backgroundImage: "url('/images/bg-login.jpg')" }}
+        >
             <Head title="Login" />
 
-            <div className="w-full max-w-md pt-8">
-                <div className="rounded-xl bg-white px-6 pb-8 pt-1 shadow-2xl">
+            <div className="relative z-10 w-full max-w-md pt-8">
+                <div className="rounded-xl border border-slate-200/80 bg-white px-6 pb-8 pt-1 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
                     {/* Floating Material Blue Header */}
                     <div className="-mt-8 mb-6 rounded-xl bg-gradient-to-tr from-[#1A73E8] to-[#49A3F1] px-6 py-6 text-center text-white shadow-[0_4px_20px_0_rgba(0,0,0,0.14),0_7px_10px_-5px_rgba(26,115,232,0.4)]">
                         <h1 className="text-xl font-semibold tracking-tight">Masuk ke Sistem</h1>
