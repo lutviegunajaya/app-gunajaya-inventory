@@ -39,7 +39,7 @@ export function getNavigationForRole(role: UserRole): NavGroup[] {
                         { title: 'Antrean Gudang', url: '/gudang/antrean', icon: ClipboardList },
                         { title: 'Serah Terima Kurir', url: '/gudang/serah-terima', icon: Truck },
                         { title: 'Stok', url: '/gudang/stok', icon: Warehouse },
-                        { title: 'Retur Masuk', url: '/gudang/retur', icon: RotateCcw },
+                        { title: 'Retur Masuk', url: '/gudang/retur-masuk', icon: RotateCcw },
                     ],
                 },
                 {
@@ -47,8 +47,8 @@ export function getNavigationForRole(role: UserRole): NavGroup[] {
                     items: [
                         { title: 'Iklan', url: '/iklan', icon: Megaphone },
                         { title: 'Laporan & Audit', url: '/laporan/keuangan', icon: BarChart3 },
-                        { title: 'Riwayat Serah Terima', url: '/laporan/serah-terima', icon: History },
-                        { title: 'Laporan Mingguan Iklan', url: '/laporan/iklan-mingguan', icon: FileSpreadsheet },
+                        { title: 'Riwayat Serah Terima', url: '/laporan/riwayat-serah-terima', icon: History },
+                        { title: 'Laporan Mingguan Iklan', url: '/iklan/laporan-mingguan', icon: FileSpreadsheet },
                         { title: 'Laporan Retur', url: '/laporan/retur', icon: RotateCcw },
                     ],
                 },
@@ -87,7 +87,7 @@ export function getNavigationForRole(role: UserRole): NavGroup[] {
                         { title: 'Antrean Gudang', url: '/gudang/antrean', icon: ClipboardList },
                         { title: 'Serah Terima Kurir', url: '/gudang/serah-terima', icon: Truck },
                         { title: 'Stok', url: '/gudang/stok', icon: Boxes },
-                        { title: 'Retur Masuk', url: '/gudang/retur', icon: RotateCcw },
+                        { title: 'Retur Masuk', url: '/gudang/retur-masuk', icon: RotateCcw },
                         { title: 'Katalog Produk', url: '/produk', icon: Package },
                     ],
                 },

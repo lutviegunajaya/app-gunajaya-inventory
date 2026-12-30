@@ -9,6 +9,7 @@ use App\Models\BulkImport;
 use App\Models\Order;
 use App\Models\Store;
 use App\Services\BulkOrderService;
+use App\Services\OrderUpsertService;
 use App\Services\SpreadsheetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class BulkOrderController extends Controller
     public function __construct(
         protected SpreadsheetService $spreadsheet,
         protected BulkOrderService $bulkOrderService,
+        protected OrderUpsertService $orderUpsertService,
     ) {}
 
     public function index(Request $request): Response
@@ -39,7 +41,7 @@ class BulkOrderController extends Controller
             ->whereIn('id', $storeIds)
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'platform']);
+            ->get(['id', 'name', 'platform', 'sync_mode']);
 
         $imports = BulkImport::query()
             ->with(['user:id,name', 'store:id,name,platform'])
@@ -62,6 +64,7 @@ class BulkOrderController extends Controller
         return Inertia::render('CS/BulkOrder', [
             'stores' => $stores,
             'imports' => $imports,
+            'is_admin' => $user->isAdmin(),
         ]);
     }
 
@@ -70,19 +73,36 @@ class BulkOrderController extends Controller
         Gate::authorize('create', Order::class);
 
         $format = strtolower((string) $request->query('format', 'csv'));
-        $headers = ['no_pesanan', 'sku', 'qty', 'harga_jual', 'nama_penerima', 'kurir', 'no_resi', 'catatan'];
-        $sampleRows = [
-            ['2412160001', 'SKU-001', 2, 125000, 'Budi', 'SPX', '', ''],
-            ['2412160001', 'SKU-014', 1, 89000, 'Budi', 'SPX', '', ''],
-            ['5810099221', 'SKU-001', 1, 119000, 'Sari', 'J&T', 'JP123456', 'Hadiah'],
-        ];
+        $platform = strtolower((string) $request->query('platform', 'internal'));
+
+        if ($platform === 'shopee') {
+            $headers = ['no_pesanan', 'nomor_referensi_sku', 'jumlah', 'harga_setelah_diskon', 'nama_penerima', 'opsi_pengiriman', 'no_resi', 'catatan_dari_pembeli'];
+            $sampleRows = [
+                ['241216SHOPEE01', 'SKU-001', 2, 125000, 'Budi', 'SPX Express', 'SPXID001', ''],
+            ];
+            $filenameBase = 'template_bulk_order_shopee';
+        } elseif ($platform === 'tiktok_shop') {
+            $headers = ['order_id', 'seller_sku', 'quantity', 'sku_subtotal_after_discount', 'recipient', 'shipping_provider_name', 'tracking_id', 'buyer_message'];
+            $sampleRows = [
+                ['577012345678901234', 'SKU-001', 1, 119000, 'Sari', 'J&T Express', 'JT123456', 'Hadiah'],
+            ];
+            $filenameBase = 'template_bulk_order_tiktok';
+        } else {
+            $headers = ['no_pesanan', 'sku', 'qty', 'harga_jual', 'nama_penerima', 'kurir', 'no_resi', 'catatan'];
+            $sampleRows = [
+                ['2412160001', 'SKU-001', 2, 125000, 'Budi', 'SPX', '', ''],
+                ['2412160001', 'SKU-014', 1, 89000, 'Budi', 'SPX', '', ''],
+                ['5810099221', 'SKU-001', 1, 119000, 'Sari', 'J&T', 'JP123456', 'Hadiah'],
+            ];
+            $filenameBase = 'template_bulk_order';
+        }
 
         if ($format === 'xlsx') {
             $binary = $this->spreadsheet->generateXlsx($headers, $sampleRows);
 
             return response($binary, 200, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="template_bulk_order.xlsx"',
+                'Content-Disposition' => "attachment; filename=\"{$filenameBase}.xlsx\"",
             ]);
         }
 
@@ -90,13 +110,23 @@ class BulkOrderController extends Controller
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="template_bulk_order.csv"',
+            'Content-Disposition' => "attachment; filename=\"{$filenameBase}.csv\"",
         ]);
     }
 
     public function preview(PreviewBulkOrderRequest $request): JsonResponse
     {
         $store = Store::query()->findOrFail($request->integer('store_id'));
+
+        $this->orderUpsertService->assertCanCreateOrder(
+            store: $store,
+            dataSource: 'csv_import',
+            actor: $request->user(),
+            adminOverride: $request->boolean('admin_override'),
+            overrideReason: $request->input('override_reason'),
+            logAudit: false,
+        );
+
         $file = $request->file('file');
         $ext = strtolower($file->getClientOriginalExtension());
         $autoFill = $request->boolean('auto_fill_suggested_price');
@@ -140,6 +170,8 @@ class BulkOrderController extends Controller
     {
         $request->validate([
             'preview_token' => ['required', 'string'],
+            'admin_override' => ['nullable', 'boolean'],
+            'override_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         $token = (string) $request->input('preview_token');
@@ -159,11 +191,25 @@ class BulkOrderController extends Controller
         $store = Store::query()->findOrFail((int) $cached['store_id']);
         Gate::authorize('create', [Order::class, $store->id]);
 
+        $adminOverride = $request->boolean('admin_override');
+        $overrideReason = $request->input('override_reason');
+
+        $this->orderUpsertService->assertCanCreateOrder(
+            store: $store,
+            dataSource: 'csv_import',
+            actor: $request->user(),
+            adminOverride: $adminOverride,
+            overrideReason: $overrideReason,
+            logAudit: true,
+        );
+
         $bulkImport = $this->bulkOrderService->createImportRecord(
             $store,
             (int) $request->user()->id,
             (string) $cached['filename'],
             $cached['validation'],
+            $adminOverride,
+            $overrideReason,
         );
 
         Storage::disk('local')->delete($previewPath);

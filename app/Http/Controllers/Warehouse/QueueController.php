@@ -10,17 +10,21 @@ use App\Models\Courier;
 use App\Models\Order;
 use App\Models\PrintSetting;
 use App\Models\Store;
+use App\Services\Marketplace\ShippingLabelService;
 use App\Services\WarehouseQueueService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class QueueController extends Controller
 {
     public function __construct(
         private readonly WarehouseQueueService $queueService,
+        private readonly ShippingLabelService $shippingLabelService,
     ) {}
 
     public function index(Request $request): Response
@@ -35,7 +39,7 @@ class QueueController extends Controller
             'overdueCount' => $data['overdueCount'],
             'selectableIds' => $data['selectableIds'],
             'filters' => $filters,
-            'stores' => Store::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'platform']),
+            'stores' => Store::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'platform', 'sync_mode']),
             'couriers' => Courier::query()->where('is_active', true)->orderBy('official_name')->get(['id', 'official_name']),
         ]);
     }
@@ -193,5 +197,45 @@ class QueueController extends Controller
             'printSettings' => $printSettings,
             'initialTab' => $request->query('tab', 'label_resi'),
         ]);
+    }
+
+    public function downloadLabel(Order $order): BinaryFileResponse
+    {
+        $relativePath = $this->shippingLabelService->ensureLabelPdf($order);
+        $fullPath = Storage::disk('local')->path($relativePath);
+        $filename = 'label-' . preg_replace('/[^A-Za-z0-9\-_]/', '_', $order->no_pesanan) . '.pdf';
+
+        return response()->file($fullPath, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+        ]);
+    }
+
+    public function downloadBatchLabels(Request $request): BinaryFileResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'order_ids.*' => ['integer', 'exists:orders,id'],
+        ]);
+
+        $orders = Order::query()
+            ->with('store')
+            ->whereIn('id', $validated['order_ids'])
+            ->get();
+
+        $result = $this->shippingLabelService->createBatchLabelZip($orders);
+
+        if ($result['count'] === 0) {
+            if (file_exists($result['zip_path'])) {
+                @unlink($result['zip_path']);
+            }
+
+            return back()->with('error', 'Tidak ada label PDF yang berhasil diunduh.');
+        }
+
+        return response()->download(
+            $result['zip_path'],
+            'batch-labels-' . now()->format('Ymd-His') . '.zip'
+        )->deleteFileAfterSend(true);
     }
 }

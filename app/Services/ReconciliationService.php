@@ -150,6 +150,39 @@ class ReconciliationService
     }
 
     /**
+     * Record escrow settlement data on an order without mutating internal profit/snapshot columns.
+     */
+    public function recordOrderEscrow(
+        Order $order,
+        float $escrowPayoutActual,
+        ?float $escrowGross = null,
+        ?float $escrowFees = null
+    ): Order {
+        $estimatedPayout = self::calculateEstimatedPayout($order);
+        $diff = round($escrowPayoutActual - $estimatedPayout, 2);
+
+        $order->forceFill([
+            'escrow_gross' => $escrowGross ?? $order->escrow_gross,
+            'escrow_fees' => $escrowFees ?? $order->escrow_fees,
+            'escrow_payout_actual' => round($escrowPayoutActual, 2),
+            'escrow_diff_amount' => $diff,
+            'escrow_reconciled_at' => now(),
+        ])->save();
+
+        return $order;
+    }
+
+    public static function calculateEstimatedPayout(Order $order): float
+    {
+        $feePct = (float) ($order->platform_fee_pct_snapshot ?? 22.5);
+        $orderTotalJual = (float) $order->total_jual;
+
+        return $order->platform_fee_amount > 0
+            ? round($orderTotalJual - (float) $order->platform_fee_amount, 2)
+            : round($orderTotalJual * (1 - ($feePct / 100)), 2);
+    }
+
+    /**
      * Save reconciliation session & items to database with audit log.
      */
     public function saveResult(User $user, array $payload): Reconciliation
@@ -184,6 +217,18 @@ class ReconciliationService
                     'diff' => $item['diff'] ?? 0,
                     'status' => $item['status'],
                 ]);
+
+                if (! empty($item['order_id'])) {
+                    $order = Order::withoutGlobalScope('store')->find($item['order_id']);
+                    if ($order) {
+                        $this->recordOrderEscrow(
+                            $order,
+                            (float) ($item['reported_payout'] ?? 0),
+                            isset($item['total_sales']) ? (float) $item['total_sales'] : null,
+                            null
+                        );
+                    }
+                }
             }
 
             $this->auditLogService->log(

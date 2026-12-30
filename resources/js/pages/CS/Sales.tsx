@@ -31,6 +31,7 @@ interface SaleRow {
     no_pesanan: string;
     store_id: number;
     store_name: string;
+    store_sync_mode?: string;
     platform: string;
     cs_id: number;
     cs_name: string;
@@ -144,6 +145,8 @@ export default function Sales({
         { key: 'pesanan_selesai', label: `Pesanan Selesai ${tabCounts.pesanan_selesai ?? 0}` },
         { key: 'retur', label: `Retur ${tabCounts.retur ?? 0}` },
         { key: 'perlu_dipantau', label: `Perlu Dipantau ${tabCounts.perlu_dipantau ?? 0}` },
+        { key: 'rts_followup', label: `Follow-up RTS ${tabCounts.rts_followup ?? 0}` },
+        { key: 'arsip_evaluasi', label: `Arsip Evaluasi ${tabCounts.arsip_evaluasi ?? 0}` },
     ];
 
     return (
@@ -369,13 +372,29 @@ export default function Sales({
                                             />
                                         </td>
                                         <td className="px-3 py-2.5 font-mono text-xs font-medium">{row.no_pesanan}</td>
-                                        <td className="px-3 py-2.5">{row.store_name}</td>
+                                        <td className="px-3 py-2.5">
+                                            <div className="flex items-center gap-1.5">
+                                                <span>{row.store_name}</span>
+                                                {row.store_sync_mode && (
+                                                    <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                                                        {row.store_sync_mode === 'api_active'
+                                                            ? 'API'
+                                                            : row.store_sync_mode === 'hybrid_fallback'
+                                                              ? 'Hybrid'
+                                                              : 'Manual'}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                        </td>
                                         <td className="px-3 py-2.5 text-xs text-muted-foreground">
                                             {formatDateWIB(row.tanggal)} · {row.age_days}h
                                         </td>
                                         <td className="max-w-xs truncate px-3 py-2.5">{row.products_summary}</td>
                                         <td className="px-3 py-2.5 text-xs">
-                                            {row.courier_name} {row.no_resi ? row.no_resi : '· resi belum ada'}
+                                            <div>{row.courier_name}</div>
+                                            <div className="font-mono text-[11px] text-muted-foreground">
+                                                {row.no_resi ? row.no_resi : 'Resi belum terbit'}
+                                            </div>
                                         </td>
                                         <td className="px-3 py-2.5">
                                             <Badge variant="outline" className="text-xs">

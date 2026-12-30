@@ -16,13 +16,30 @@ class Store extends Model
     protected $fillable = [
         'name',
         'platform',
+        'sync_mode',
+        'external_shop_id',
+        'credentials_encrypted',
+        'access_token_expires_at',
+        'refresh_token_expires_at',
+        'auth_expire_at',
+        'last_synced_at',
+        'sync_status',
         'is_active',
+    ];
+
+    protected $hidden = [
+        'credentials_encrypted',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'credentials_encrypted' => 'encrypted:array',
+            'access_token_expires_at' => 'datetime',
+            'refresh_token_expires_at' => 'datetime',
+            'auth_expire_at' => 'datetime',
+            'last_synced_at' => 'datetime',
         ];
     }
 
@@ -64,5 +81,10 @@ class Store extends Model
     public function bulkImports(): HasMany
     {
         return $this->hasMany(BulkImport::class);
+    }
+
+    public function webhookLogs(): HasMany
+    {
+        return $this->hasMany(MarketplaceWebhookLog::class);
     }
 }

@@ -28,6 +28,8 @@ class PreviewBulkOrderRequest extends FormRequest
             'store_id' => ['required', 'integer', 'exists:stores,id'],
             'file' => ['required', 'file', 'max:10240'],
             'auto_fill_suggested_price' => ['nullable', 'boolean'],
+            'admin_override' => ['nullable', 'boolean'],
+            'override_reason' => ['nullable', 'string', 'max:500'],
         ];
     }
 

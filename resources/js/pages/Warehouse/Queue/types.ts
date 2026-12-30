@@ -32,6 +32,7 @@ export interface QueueOrder {
         id: number;
         name: string;
         platform: string;
+        sync_mode?: string;
     } | null;
     courier: {
         id: number;

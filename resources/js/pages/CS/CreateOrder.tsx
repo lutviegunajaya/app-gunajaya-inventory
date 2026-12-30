@@ -29,9 +29,10 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 interface CreateOrderProps {
     stores: StoreWithFees[];
     couriers: CourierOption[];
+    is_admin?: boolean;
 }
 
-export default function CreateOrder({ stores, couriers }: CreateOrderProps) {
+export default function CreateOrder({ stores, couriers, is_admin = false }: CreateOrderProps) {
     const { props } = usePage<{ flash?: { success?: string; error?: string } }>();
     const flashSuccess = props.flash?.success;
     const flashError = props.flash?.error;
@@ -60,6 +61,8 @@ export default function CreateOrder({ stores, couriers }: CreateOrderProps) {
         no_resi: string;
         catatan: string;
         cs_warning_reason: string;
+        admin_override: boolean;
+        override_reason: string;
         items: Array<{ product_id: number; qty: number; harga_jual_per_pcs: number }>;
     }>({
         store_id: defaultStoreId,
@@ -69,6 +72,8 @@ export default function CreateOrder({ stores, couriers }: CreateOrderProps) {
         no_resi: '',
         catatan: '',
         cs_warning_reason: '',
+        admin_override: false,
+        override_reason: '',
         items: [],
     });
 
@@ -286,8 +291,13 @@ export default function CreateOrder({ stores, couriers }: CreateOrderProps) {
         );
     }
 
+    const isApiActive = activeStore?.sync_mode === 'api_active';
+    const isApiLockedForUser = isApiActive && (!is_admin || !data.admin_override);
+
     const canSubmit =
         !processing &&
+        !isApiLockedForUser &&
+        (!isApiActive || !is_admin || data.override_reason.trim() !== '') &&
         items.length > 0 &&
         duplicateOrder === null &&
         (summary.warningType !== 'negative_profit' || data.cs_warning_reason.trim() !== '');
@@ -310,6 +320,45 @@ export default function CreateOrder({ stores, couriers }: CreateOrderProps) {
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                         <AlertTitle>Berhasil</AlertTitle>
                         <AlertDescription>{flashSuccess}</AlertDescription>
+                    </Alert>
+                )}
+
+                {isApiActive && (
+                    <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+                        <AlertTriangle className="h-4 w-4 text-amber-600" />
+                        <AlertTitle>Mode API Aktif — Input Manual Dikunci</AlertTitle>
+                        <AlertDescription className="space-y-2 text-xs">
+                            <p>
+                                Toko <strong>{activeStore?.name}</strong> menerima order otomatis
+                                dari Webhook/API. Input manual CS dinonaktifkan untuk mencegah
+                                duplikasi.
+                            </p>
+                            {is_admin && (
+                                <div className="space-y-2 rounded border border-amber-300/70 bg-white/70 p-2.5">
+                                    <label className="flex cursor-pointer items-center gap-2 font-medium">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.admin_override}
+                                            onChange={(e) =>
+                                                setData('admin_override', e.target.checked)
+                                            }
+                                        />
+                                        Override Admin (Darurat)
+                                    </label>
+                                    {data.admin_override && (
+                                        <Input
+                                            value={data.override_reason}
+                                            onChange={(e) =>
+                                                setData('override_reason', e.target.value)
+                                            }
+                                            placeholder="Alasan wajib override Admin (dicatat ke Audit Log)..."
+                                            className="bg-white text-foreground"
+                                            required
+                                        />
+                                    )}
+                                </div>
+                            )}
+                        </AlertDescription>
                     </Alert>
                 )}
 

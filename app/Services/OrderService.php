@@ -9,6 +9,8 @@ use App\Models\OrderItem;
 use App\Models\OrderStatusLog;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Store;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -35,11 +37,46 @@ class OrderService
      *     items: list<array{product_id: int, qty: int, harga_jual_per_pcs: float}>
      * }  $data
      */
-    public function createOrder(array $data, int $actorId): Order
-    {
-        $order = DB::transaction(function () use ($data, $actorId): Order {
+    public function createOrder(
+        array $data,
+        int $actorId,
+        bool $adminOverride = false,
+        ?string $overrideReason = null,
+    ): Order {
+        $order = DB::transaction(function () use ($data, $actorId, $adminOverride, $overrideReason): Order {
             $storeId = (int) $data['store_id'];
             $noPesanan = trim((string) $data['no_pesanan']);
+
+            if (empty($data['_skip_sync_mode_check'])) {
+                $store = Store::query()->findOrFail($storeId);
+                $dataSource = (string) ($data['data_source'] ?? 'manual_input');
+
+                if ($store->sync_mode === 'api_active' && in_array($dataSource, ['manual_input', 'csv_import'], true)) {
+                    $actor = User::query()->find($actorId);
+
+                    if (! $adminOverride || $actor?->role !== 'admin') {
+                        throw ValidationException::withMessages([
+                            'sync_mode' => "Toko {$store->name} sedang dalam mode API Aktif. Input manual/CSV dikunci untuk mencegah duplikasi.",
+                        ]);
+                    }
+
+                    if (trim((string) $overrideReason) === '') {
+                        throw ValidationException::withMessages([
+                            'override_reason' => 'Alasan override wajib diisi saat Admin melakukan input manual/CSV pada toko mode API Aktif.',
+                        ]);
+                    }
+
+                    $this->auditLog->log(
+                        action: 'dual_mode_override',
+                        tableName: 'stores',
+                        recordId: $store->id,
+                        oldValues: ['sync_mode' => $store->sync_mode],
+                        newValues: ['data_source' => $dataSource],
+                        reason: trim((string) $overrideReason),
+                        userId: $actor->id,
+                    );
+                }
+            }
             $noResi = isset($data['no_resi']) && trim((string) $data['no_resi']) !== ''
                 ? trim((string) $data['no_resi'])
                 : null;

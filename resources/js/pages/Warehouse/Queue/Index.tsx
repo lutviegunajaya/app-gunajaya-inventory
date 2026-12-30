@@ -41,7 +41,7 @@ interface Props {
         search?: string;
         status_gudang?: string;
     };
-    stores: { id: number; name: string; platform: string }[];
+    stores: { id: number; name: string; platform: string; sync_mode?: string }[];
     couriers: { id: number; official_name: string }[];
 }
 
@@ -335,6 +335,7 @@ export default function QueueIndex({
                                     <th className="px-3 py-3">No. pesanan</th>
                                     <th className="px-3 py-3">Toko</th>
                                     <th className="px-3 py-3">Kurir</th>
+                                    <th className="px-3 py-3">Resi</th>
                                     <th className="px-3 py-3">Produk (ringkas)</th>
                                     <th className="px-3 py-3">Masuk</th>
                                     <th className="px-3 py-3">Sesi</th>
@@ -371,8 +372,28 @@ export default function QueueIndex({
                                                     {order.no_pesanan}
                                                 </Link>
                                             </td>
-                                            <td className="px-3 py-2.5">{order.store?.name ?? '-'}</td>
+                                            <td className="px-3 py-2.5">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span>{order.store?.name ?? '-'}</span>
+                                                    {order.store?.sync_mode && (
+                                                        <span className="rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                                            {order.store.sync_mode === 'api_active'
+                                                                ? 'API'
+                                                                : order.store.sync_mode === 'hybrid_fallback'
+                                                                  ? 'Hybrid'
+                                                                  : 'Manual'}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
                                             <td className="px-3 py-2.5">{order.courier?.official_name ?? '-'}</td>
+                                            <td className="px-3 py-2.5 font-mono text-xs">
+                                                {order.no_resi ? (
+                                                    <span>{order.no_resi}</span>
+                                                ) : (
+                                                    <span className="text-muted-foreground">-</span>
+                                                )}
+                                            </td>
                                             <td
                                                 className="max-w-xs truncate px-3 py-2.5"
                                                 title={formatProductTooltip(order)}
@@ -385,12 +406,22 @@ export default function QueueIndex({
                                             <td className="px-3 py-2.5 text-xs">{order.pickup_session ?? '-'}</td>
                                             <td className="px-3 py-2.5">{statusBadge(order.status_gudang)}</td>
                                             <td className="px-3 py-2.5 text-right">
-                                                <Link
-                                                    href={`/gudang/antrean/${order.id}/packing`}
-                                                    className="text-xs font-medium text-blue-600 hover:underline"
-                                                >
-                                                    Packing
-                                                </Link>
+                                                <div className="inline-flex items-center gap-2">
+                                                    <a
+                                                        href={`/gudang/antrean/${order.id}/label-pdf`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-xs font-medium text-emerald-600 hover:underline"
+                                                    >
+                                                        Label PDF
+                                                    </a>
+                                                    <Link
+                                                        href={`/gudang/antrean/${order.id}/packing`}
+                                                        className="text-xs font-medium text-blue-600 hover:underline"
+                                                    >
+                                                        Packing
+                                                    </Link>
+                                                </div>
                                             </td>
                                         </tr>
                                     );
@@ -434,6 +465,19 @@ export default function QueueIndex({
                     <div className="mx-auto flex max-w-7xl items-center justify-between">
                         <span className="text-sm font-semibold">{selectedIds.length} order dipilih</span>
                         <div className="flex items-center gap-2">
+                            <form method="POST" action="/gudang/antrean/batch-label-pdf" className="inline">
+                                <input
+                                    type="hidden"
+                                    name="_token"
+                                    value={document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? ''}
+                                />
+                                {selectedIds.map((id) => (
+                                    <input key={id} type="hidden" name="order_ids[]" value={id} />
+                                ))}
+                                <Button type="submit" variant="outline" className="text-slate-900">
+                                    Cetak Label PDF ({selectedIds.length})
+                                </Button>
+                            </form>
                             <Button
                                 type="button"
                                 variant="secondary"

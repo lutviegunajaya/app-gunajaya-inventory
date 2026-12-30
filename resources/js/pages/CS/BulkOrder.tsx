@@ -23,6 +23,7 @@ interface StoreOption {
     id: number;
     name: string;
     platform: string;
+    sync_mode?: string;
 }
 
 interface BulkImportHistory {
@@ -65,6 +66,7 @@ interface PreviewResult {
 interface BulkOrderProps {
     stores: StoreOption[];
     imports: BulkImportHistory[];
+    is_admin?: boolean;
 }
 
 function getCsrfToken(): string {
@@ -72,11 +74,13 @@ function getCsrfToken(): string {
     return match ? decodeURIComponent(match[1]) : '';
 }
 
-export default function BulkOrder({ stores, imports }: BulkOrderProps) {
+export default function BulkOrder({ stores, imports, is_admin = false }: BulkOrderProps) {
     const [selectedStoreId, setSelectedStoreId] = useState<number>(
         stores.length > 0 ? stores[0].id : 0,
     );
     const [autoFillSuggested, setAutoFillSuggested] = useState(false);
+    const [adminOverride, setAdminOverride] = useState(false);
+    const [overrideReason, setOverrideReason] = useState('');
     const [uploading, setUploading] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -85,6 +89,8 @@ export default function BulkOrder({ stores, imports }: BulkOrderProps) {
     const [lastImportId, setLastImportId] = useState<number | null>(null);
 
     const activeStore = stores.find((s) => s.id === selectedStoreId) ?? stores[0] ?? null;
+    const isApiActive = activeStore?.sync_mode === 'api_active';
+    const isUploadLocked = isApiActive && (!is_admin || !adminOverride || overrideReason.trim() === '');
 
     // Poll queue status briefly after confirming import
     useEffect(() => {
@@ -130,6 +136,10 @@ export default function BulkOrder({ stores, imports }: BulkOrderProps) {
         formData.append('store_id', String(selectedStoreId));
         formData.append('file', file);
         formData.append('auto_fill_suggested_price', autoFillSuggested ? '1' : '0');
+        if (adminOverride) {
+            formData.append('admin_override', '1');
+            formData.append('override_reason', overrideReason.trim());
+        }
 
         try {
             const res = await fetch('/order/bulk/pratinjau', {
@@ -180,6 +190,8 @@ export default function BulkOrder({ stores, imports }: BulkOrderProps) {
                 },
                 body: JSON.stringify({
                     preview_token: preview.preview_token,
+                    admin_override: adminOverride,
+                    override_reason: overrideReason.trim() || null,
                 }),
             });
 
@@ -243,6 +255,40 @@ export default function BulkOrder({ stores, imports }: BulkOrderProps) {
                         title="File impor bermasalah"
                         message={errorMessage}
                     />
+                )}
+
+                {isApiActive && (
+                    <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+                        <AlertTitle>Mode API Aktif — Impor CSV/XLSX Dikunci</AlertTitle>
+                        <AlertDescription className="space-y-2 text-xs">
+                            <p>
+                                Toko <strong>{activeStore?.name}</strong> sedang dalam mode API
+                                Aktif. Unggah CSV/XLSX oleh CS dinonaktifkan untuk mencegah duplikasi
+                                order.
+                            </p>
+                            {is_admin && (
+                                <div className="space-y-2 rounded border border-amber-300/70 bg-white/70 p-2.5">
+                                    <label className="flex cursor-pointer items-center gap-2 font-medium">
+                                        <input
+                                            type="checkbox"
+                                            checked={adminOverride}
+                                            onChange={(e) => setAdminOverride(e.target.checked)}
+                                        />
+                                        Override Admin (Darurat)
+                                    </label>
+                                    {adminOverride && (
+                                        <input
+                                            type="text"
+                                            value={overrideReason}
+                                            onChange={(e) => setOverrideReason(e.target.value)}
+                                            placeholder="Alasan wajib override Admin (dicatat ke Audit Log)..."
+                                            className="w-full rounded border border-input bg-white px-2.5 py-1.5 text-xs text-foreground"
+                                        />
+                                    )}
+                                </div>
+                            )}
+                        </AlertDescription>
+                    </Alert>
                 )}
 
                 {/* 4 Top Cards */}
@@ -329,7 +375,7 @@ export default function BulkOrder({ stores, imports }: BulkOrderProps) {
                                     accept=".csv,.xlsx"
                                     className="hidden"
                                     onChange={handleFileChange}
-                                    disabled={uploading}
+                                    disabled={uploading || isUploadLocked}
                                 />
                             </label>
                         </CardContent>

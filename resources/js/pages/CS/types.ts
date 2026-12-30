@@ -11,6 +11,7 @@ export interface StoreWithFees {
     id: number;
     name: string;
     platform: string;
+    sync_mode?: string;
     fee_setting: StoreFeeSetting;
     thresholds: {
         before_ad_sync: number;

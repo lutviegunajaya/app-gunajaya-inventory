@@ -59,7 +59,7 @@ class SalesController extends Controller
         $groupBy = $request->input('group_by', 'none');
 
         $baseQuery = Order::query()
-            ->with(['store:id,name,platform', 'cs:id,name', 'courier:id,official_name', 'items.product:id,name,sku'])
+            ->with(['store:id,name,platform,sync_mode', 'cs:id,name', 'courier:id,official_name', 'items.product:id,name,sku'])
             ->when($storeId !== 'all' && $storeId !== '', fn ($q) => $q->where('store_id', (int) $storeId))
             ->when($dateFrom, fn ($q) => $q->whereDate('tanggal', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('tanggal', '<=', $dateTo))
@@ -97,11 +97,17 @@ class SalesController extends Controller
             'pesanan_selesai' => (clone $baseQuery)->where('status_pesanan', 'pesanan_selesai')->count(),
             'retur' => (clone $baseQuery)->where('status_pesanan', 'retur')->count(),
             'perlu_dipantau' => (clone $baseQuery)->where($monitorClosure)->count(),
+            'rts_followup' => (clone $baseQuery)->where('rts_flag', true)->where('rts_followup_status', 'pending_followup')->count(),
+            'arsip_evaluasi' => (clone $baseQuery)->whereIn('marketplace_status', ['UNPAID', 'CANCELLED'])->count(),
         ];
 
         $listQuery = clone $baseQuery;
         if ($tab === 'perlu_dipantau') {
             $listQuery->where($monitorClosure);
+        } elseif ($tab === 'rts_followup') {
+            $listQuery->where('rts_flag', true);
+        } elseif ($tab === 'arsip_evaluasi') {
+            $listQuery->whereIn('marketplace_status', ['UNPAID', 'CANCELLED']);
         } elseif ($tab !== 'all' && in_array($tab, ['sedang_diproses', 'sedang_dikirim', 'pesanan_selesai', 'retur', 'dibatalkan'], true)) {
             $listQuery->where('status_pesanan', $tab);
         }
@@ -122,6 +128,7 @@ class SalesController extends Controller
                     'no_pesanan' => $order->no_pesanan,
                     'store_id' => $order->store_id,
                     'store_name' => $order->store?->name ?? '-',
+                    'store_sync_mode' => $order->store?->sync_mode ?? 'manual_only',
                     'platform' => $order->store?->platform ?? 'other',
                     'cs_id' => $order->cs_id,
                     'cs_name' => $order->cs?->name ?? '-',
@@ -146,7 +153,7 @@ class SalesController extends Controller
             })
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'platform']);
+            ->get(['id', 'name', 'platform', 'sync_mode']);
 
         $couriers = Courier::where('is_active', true)
             ->orderBy('official_name')
@@ -323,6 +330,25 @@ class SalesController extends Controller
         );
 
         return back()->with('success', "Order {$order->no_pesanan} berhasil ditandai sebagai Retur.");
+    }
+
+    public function updateRtsFollowup(Request $request, Order $order): RedirectResponse
+    {
+        Gate::authorize('view', $order);
+
+        $validated = $request->validate([
+            'rts_followup_status' => ['required', 'string', 'in:pending_followup,contacted_courier,resolved'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $order->rts_followup_status = $validated['rts_followup_status'];
+        if (! empty($validated['notes'])) {
+            $prefix = $order->catatan ? $order->catatan . "\n" : '';
+            $order->catatan = $prefix . '[RTS Follow-up] ' . $validated['notes'];
+        }
+        $order->save();
+
+        return back()->with('success', "Status follow-up RTS {$order->no_pesanan} diperbarui.");
     }
 
     public function bulkDestroy(Request $request, \App\Services\StockService $stockService): RedirectResponse

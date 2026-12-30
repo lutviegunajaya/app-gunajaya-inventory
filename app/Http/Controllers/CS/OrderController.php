@@ -40,7 +40,7 @@ class OrderController extends Controller
             ->whereIn('id', $storeIds)
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'platform'])
+            ->get(['id', 'name', 'platform', 'sync_mode'])
             ->map(function (Store $store): array {
                 $fee = $this->pricingService->getActiveFeeSetting($store->id);
                 $thresholds = $this->pricingService->getMarginThresholds($fee);
@@ -49,6 +49,7 @@ class OrderController extends Controller
                     'id' => $store->id,
                     'name' => $store->name,
                     'platform' => $store->platform,
+                    'sync_mode' => $store->sync_mode,
                     'fee_setting' => [
                         'platform_fee_pct' => (float) $fee->platform_fee_pct,
                         'marketplace_fixed_fee' => (float) $fee->marketplace_fixed_fee,
@@ -70,6 +71,7 @@ class OrderController extends Controller
         return Inertia::render('CS/CreateOrder', [
             'stores' => $stores,
             'couriers' => $couriers,
+            'is_admin' => $user->isAdmin(),
         ]);
     }
 
@@ -156,7 +158,9 @@ class OrderController extends Controller
         try {
             $order = $this->orderService->createOrder(
                 $request->validated(),
-                (int) $request->user()->id
+                (int) $request->user()->id,
+                $request->boolean('admin_override'),
+                $request->input('override_reason'),
             );
 
             return redirect()

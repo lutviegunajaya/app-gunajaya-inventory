@@ -1,3 +1,4 @@
+import { ApiStoreNotificationsPanel, type ApiStoreNotificationRow } from '@/components/api-store-notifications-panel';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { Badge } from '@/components/ui/badge';
@@ -89,6 +90,7 @@ interface AdminDashboardProps {
     };
     storeProfits: StoreProfitRow[];
     totalActiveStores: number;
+    apiStoreNotifications?: ApiStoreNotificationRow[];
     attention: {
         negative_profit_orders: number;
         low_margin_products: number;
@@ -142,6 +144,7 @@ export default function AdminDashboard({
     summary,
     storeProfits,
     totalActiveStores,
+    apiStoreNotifications = [],
     attention,
     csRanking,
     adsRanking,
@@ -371,6 +374,8 @@ export default function AdminDashboard({
                         footer={<span>Rasio laba terhadap omzet</span>}
                     />
                 </div>
+
+                <ApiStoreNotificationsPanel notifications={apiStoreNotifications} isAdmin />
 
                 {/* Row 2: Laba per toko & Perlu perhatian */}
                 <div className="grid gap-4 lg:grid-cols-12">

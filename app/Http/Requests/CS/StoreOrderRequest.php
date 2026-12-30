@@ -32,6 +32,8 @@ class StoreOrderRequest extends FormRequest
             'no_resi' => ['nullable', 'string', 'max:100'],
             'catatan' => ['nullable', 'string', 'max:200'],
             'cs_warning_reason' => ['nullable', 'string', 'max:500'],
+            'admin_override' => ['nullable', 'boolean'],
+            'override_reason' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.qty' => ['required', 'integer', 'min:1'],

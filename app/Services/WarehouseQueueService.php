@@ -14,8 +14,12 @@ class WarehouseQueueService
     public function getQueueData(array $filters): array
     {
         $baseQuery = Order::query()
+            ->where(function ($q) {
+                $q->whereNull('marketplace_status')
+                    ->orWhereNotIn('marketplace_status', ['UNPAID', 'CANCELLED']);
+            })
             ->with([
-                'store:id,name,platform',
+                'store:id,name,platform,sync_mode',
                 'courier:id,official_name,pickup_sessions,ready_before_minutes',
                 'items.product:id,sku,name,barcode,photo_path,location_id,packing_notes',
                 'items.product.location:id,code',
@@ -90,7 +94,7 @@ class WarehouseQueueService
             ->where('status_pesanan', '!=', 'dibatalkan')
             ->whereIn('status_gudang', ['menunggu_packing', 'proses_packing'])
             ->with([
-                'store:id,name,platform',
+                'store:id,name,platform,sync_mode',
                 'courier:id,official_name',
                 'items.product:id,sku,name,photo_path,location_id',
                 'items.product.location:id,code',

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\OrderCorrectionController;
 use App\Http\Controllers\Admin\OrderWarningController;
 use App\Http\Controllers\Admin\PrintSettingController;
 use App\Http\Controllers\Admin\ReconciliationController;
+use App\Http\Controllers\Admin\MarketplaceOAuthController;
 use App\Http\Controllers\Admin\UserStoreController;
 use App\Http\Controllers\Ads\AdsController;
 use App\Http\Controllers\CS\BulkOrderController;
@@ -105,6 +106,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('{order}/resi', [QueueController::class, 'updateTracking'])->name('tracking');
         Route::post('{order}/selesai-packing', [QueueController::class, 'completePacking'])->name('complete-packing');
         Route::get('{order}/cetak', [QueueController::class, 'printPreview'])->name('print');
+        Route::get('{order}/label-pdf', [QueueController::class, 'downloadLabel'])->name('label-pdf');
+        Route::post('batch-label-pdf', [QueueController::class, 'downloadBatchLabels'])->name('batch-label-pdf');
     });
 
     // Modul 7: Serah Terima Kurir (Layar 5 & 21)
@@ -130,6 +133,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('{order}/rincian', [SalesController::class, 'show'])->name('show');
         Route::post('{order}/status', [SalesController::class, 'updateStatus'])->name('update-status');
         Route::post('{order}/retur', [SalesController::class, 'markReturn'])->name('mark-return');
+        Route::post('{order}/rts-followup', [SalesController::class, 'updateRtsFollowup'])->name('rts-followup');
     });
 
     Route::middleware('role:admin')->group(function () {
@@ -202,6 +206,13 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::put('toko/{store}', [UserStoreController::class, 'updateStore'])->name('stores.update');
         Route::post('toko/{store}/toggle', [UserStoreController::class, 'toggleStoreActive'])->name('stores.toggle');
         Route::post('toko/{store}/penugasan', [UserStoreController::class, 'reassignStore'])->name('stores.reassign');
+        Route::post('toko/{store}/sync-mode', [UserStoreController::class, 'updateSyncMode'])->name('stores.sync-mode');
+        Route::post('toko/{store}/reauthorize', [UserStoreController::class, 'reauthorizeStore'])->name('stores.reauthorize');
+        Route::get('toko/{store}/oauth/authorize', [MarketplaceOAuthController::class, 'authorize'])->name('stores.oauth.authorize');
+        Route::get('oauth/{platform}/callback', [MarketplaceOAuthController::class, 'callback'])
+            ->whereIn('platform', ['shopee', 'tiktok'])
+            ->name('oauth.callback');
+        Route::post('toko/{store}/manual-sync', [UserStoreController::class, 'triggerManualSync'])->name('stores.manual-sync');
 
         // Layar 45: Kurir & Alias Nama
         Route::get('kurir', [CourierController::class, 'index'])->name('couriers.index');

@@ -62,8 +62,20 @@ interface HistoryItem {
     created_at: string;
 }
 
+interface EscrowOrderItem {
+    id: number;
+    no_pesanan: string;
+    store_name: string;
+    total_jual: number;
+    estimated_payout: number;
+    escrow_payout_actual: number;
+    escrow_diff_amount: number;
+    escrow_reconciled_at: string;
+}
+
 interface Props {
     history: HistoryItem[];
+    escrow_orders?: EscrowOrderItem[];
 }
 
 function getStatusBadge(status: ReconciliationItem['status']) {
@@ -113,7 +125,7 @@ function formatSignedNumber(value: number): string {
     return '0';
 }
 
-export default function Reconciliation({ history }: Props) {
+export default function Reconciliation({ history, escrow_orders = [] }: Props) {
     const [platform, setPlatform] = useState<'shopee' | 'tiktok_shop'>('shopee');
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -543,6 +555,67 @@ export default function Reconciliation({ history }: Props) {
                                                 </td>
                                             </tr>
                                         ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+                {escrow_orders.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-base">
+                                Rekonsiliasi Escrow Order (Pembanding Non-Destruktif)
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr className="border-b bg-slate-50 text-left text-xs font-medium uppercase text-slate-500">
+                                            <th className="px-4 py-2.5">No. Pesanan</th>
+                                            <th className="px-4 py-2.5">Toko</th>
+                                            <th className="px-4 py-2.5 text-right">Estimasi Internal</th>
+                                            <th className="px-4 py-2.5 text-right">Escrow Aktual</th>
+                                            <th className="px-4 py-2.5 text-right">Selisih</th>
+                                            <th className="px-4 py-2.5">Direkonsiliasi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {escrow_orders.map((eo) => {
+                                            const isMatched = Math.abs(eo.escrow_diff_amount) <= 500;
+                                            return (
+                                                <tr key={eo.id} className="hover:bg-slate-50/70">
+                                                    <td className="px-4 py-2.5 font-mono text-xs text-slate-800">
+                                                        {eo.no_pesanan}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 text-slate-700">
+                                                        {eo.store_name}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 text-right tabular-nums">
+                                                        Rp{formatNumber(eo.estimated_payout)}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 text-right tabular-nums">
+                                                        Rp{formatNumber(eo.escrow_payout_actual)}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 text-right tabular-nums">
+                                                        <Badge
+                                                            className={
+                                                                isMatched
+                                                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-100'
+                                                                    : 'bg-amber-100 text-amber-800 hover:bg-amber-100'
+                                                            }
+                                                        >
+                                                            {eo.escrow_diff_amount >= 0 ? '+' : ''}
+                                                            Rp{formatNumber(eo.escrow_diff_amount)}
+                                                        </Badge>
+                                                    </td>
+                                                    <td className="px-4 py-2.5 text-xs text-slate-500">
+                                                        {eo.escrow_reconciled_at}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>

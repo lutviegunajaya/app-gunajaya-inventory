@@ -16,6 +16,88 @@ class BulkOrderService
         protected PricingService $pricingService,
     ) {}
 
+    public function normalizeHeaderKey(string $key): string
+    {
+        $normalized = mb_strtolower(trim($key));
+        $normalized = preg_replace('/[\s.\-]+/', '_', $normalized) ?? $normalized;
+
+        return trim($normalized, '_');
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    protected function getImportHeaderAliases(): array
+    {
+        $configured = config('marketplace.import_header_aliases', []);
+        if (is_array($configured) && $configured !== []) {
+            return $configured;
+        }
+
+        return [
+            'toko' => ['toko', 'nama_toko', 'shop_name', 'store'],
+            'no_pesanan' => ['no_pesanan', 'nomor_pesanan', 'order_id', 'order_sn', 'no_order'],
+            'sku' => ['sku', 'nomor_referensi_sku', 'sku_induk', 'seller_sku'],
+            'qty' => ['qty', 'jumlah', 'quantity'],
+            'harga_jual' => ['harga_jual', 'harga_setelah_diskon', 'total_harga_produk', 'sku_subtotal_after_discount', 'sku_unit_original_price', 'order_amount'],
+            'nama_penerima' => ['nama_penerima', 'recipient', 'penerima'],
+            'kurir' => ['kurir', 'opsi_pengiriman', 'shipping_provider_name', 'jasa_kirim'],
+            'no_resi' => ['no_resi', 'tracking_id', 'tracking_number'],
+            'catatan' => ['catatan', 'catatan_dari_pembeli', 'buyer_message'],
+        ];
+    }
+
+    /**
+     * Normalize Shopee Seller Centre / TikTok Seller Center / Internal export columns
+     * into the internal bulk order row keys.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, string>
+     */
+    public function normalizeMarketplaceRow(array $row): array
+    {
+        $normalizedRow = [];
+        foreach ($row as $k => $v) {
+            $normKey = $this->normalizeHeaderKey((string) $k);
+            if ($normKey !== '' && ! array_key_exists($normKey, $normalizedRow)) {
+                $normalizedRow[$normKey] = trim((string) $v);
+            }
+        }
+
+        $aliases = $this->getImportHeaderAliases();
+
+        $pick = static function (array $keys) use ($normalizedRow): string {
+            foreach ($keys as $key) {
+                if (isset($normalizedRow[$key]) && $normalizedRow[$key] !== '') {
+                    return $normalizedRow[$key];
+                }
+            }
+
+            return '';
+        };
+
+        $hargaRaw = $pick($aliases['harga_jual'] ?? ['harga_jual']);
+
+        if ($hargaRaw !== '' && ! is_numeric($hargaRaw)) {
+            $cleaned = preg_replace('/[^0-9]/', '', $hargaRaw);
+            if ($cleaned !== null && $cleaned !== '') {
+                $hargaRaw = $cleaned;
+            }
+        }
+
+        return [
+            'toko' => $pick($aliases['toko'] ?? ['toko']),
+            'no_pesanan' => $pick($aliases['no_pesanan'] ?? ['no_pesanan']),
+            'sku' => $pick($aliases['sku'] ?? ['sku']),
+            'qty' => $pick($aliases['qty'] ?? ['qty']),
+            'harga_jual' => $hargaRaw,
+            'nama_penerima' => $pick($aliases['nama_penerima'] ?? ['nama_penerima']),
+            'kurir' => $pick($aliases['kurir'] ?? ['kurir']),
+            'no_resi' => $pick($aliases['no_resi'] ?? ['no_resi']),
+            'catatan' => $pick($aliases['catatan'] ?? ['catatan']),
+        ];
+    }
+
     /**
      * Validate parsed CSV/XLSX rows for a single store with all-or-nothing per no_pesanan (PRD 5.2).
      *
@@ -33,6 +115,22 @@ class BulkOrderService
      */
     public function validateRows(Store $store, array $rawRows, bool $autoFillSuggestedPrice = false): array
     {
+        $detectedHeaders = [];
+        if (isset($rawRows[0]) && is_array($rawRows[0])) {
+            $detectedHeaders = array_values(array_map(
+                fn ($k) => $this->normalizeHeaderKey((string) $k),
+                array_keys($rawRows[0])
+            ));
+        }
+
+        $knownAliases = array_merge(...array_values($this->getImportHeaderAliases()));
+        $unrecognizedHeaders = array_values(array_filter(
+            $detectedHeaders,
+            static fn (string $h) => $h !== '' && ! in_array($h, $knownAliases, true)
+        ));
+
+        $rawRows = array_map(fn (array $row) => $this->normalizeMarketplaceRow($row), $rawRows);
+
         $orderNumbers = [];
         $skus = [];
         $resiNumbers = [];
@@ -345,6 +443,8 @@ class BulkOrderService
             'rows' => $evaluatedRows,
             'valid_orders' => $validOrders,
             'failed_export_rows' => $failedExportRows,
+            'detected_headers' => $detectedHeaders,
+            'unrecognized_headers' => $unrecognizedHeaders,
         ];
     }
 
@@ -358,6 +458,8 @@ class BulkOrderService
         int $userId,
         string $filename,
         array $validationResult,
+        bool $adminOverride = false,
+        ?string $overrideReason = null,
     ): BulkImport {
         $bulkImport = BulkImport::create([
             'user_id' => $userId,
@@ -383,6 +485,8 @@ class BulkOrderService
         $payloadPath = "bulk-imports/payload_{$bulkImport->id}.json";
         Storage::disk('local')->put($payloadPath, json_encode([
             'actor_id' => $userId,
+            'admin_override' => $adminOverride,
+            'override_reason' => $overrideReason,
             'valid_orders' => $validationResult['valid_orders'],
         ], JSON_THROW_ON_ERROR));
 

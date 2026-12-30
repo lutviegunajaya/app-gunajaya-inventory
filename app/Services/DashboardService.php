@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\Courier;
 use App\Models\HandoverLog;
 use App\Models\HppHistory;
+use App\Models\MarketplaceWebhookLog;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderReturn;
@@ -186,6 +187,7 @@ class DashboardService
             ],
             'storeProfits' => $storeProfits,
             'totalActiveStores' => Store::query()->where('is_active', true)->count(),
+            'apiStoreNotifications' => $this->getApiStoreNotifications(null),
             'attention' => [
                 'negative_profit_orders' => $negativeProfitOrdersCount,
                 'low_margin_products' => $lowMarginProductsCount,
@@ -342,6 +344,7 @@ class DashboardService
                 ],
                 'perStore' => [],
                 'actionItems' => [],
+                'apiStoreNotifications' => [],
             ];
         }
 
@@ -520,6 +523,7 @@ class DashboardService
             ],
             'perStore' => $perStore,
             'actionItems' => $actionItems,
+            'apiStoreNotifications' => $this->getApiStoreNotifications($user),
         ];
     }
 
@@ -821,5 +825,125 @@ class DashboardService
             'label' => $label,
             'target_iso' => $target->toIso8601String(),
         ];
+    }
+
+    /**
+     * Ringkasan notifikasi per toko untuk sync_mode api_active & hybrid_fallback (anti N+1).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function getApiStoreNotifications(?User $user = null): array
+    {
+        $storeQuery = Store::query()
+            ->where('is_active', true)
+            ->whereIn('sync_mode', ['api_active', 'hybrid_fallback'])
+            ->orderBy('name');
+
+        if ($user !== null) {
+            $storeQuery->accessibleBy($user);
+        }
+
+        $stores = $storeQuery->get([
+            'id',
+            'name',
+            'platform',
+            'sync_mode',
+            'auth_expire_at',
+            'refresh_token_expires_at',
+            'access_token_expires_at',
+        ]);
+
+        if ($stores->isEmpty()) {
+            return [];
+        }
+
+        $storeIds = $stores->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $orderStats = Order::query()
+            ->whereIn('store_id', $storeIds)
+            ->where('status_pesanan', 'diproses')
+            ->whereNotIn('status_gudang', ['unpaid_archive', 'cancelled_archive'])
+            ->groupBy('store_id')
+            ->select([
+                'store_id',
+                DB::raw('COUNT(*) as pending_process_count'),
+                DB::raw("SUM(CASE WHEN no_resi IS NULL OR no_resi = '' THEN 1 ELSE 0 END) as missing_resi_count"),
+            ])
+            ->get()
+            ->keyBy('store_id');
+
+        $webhookStats = MarketplaceWebhookLog::query()
+            ->whereIn('store_id', $storeIds)
+            ->where('status', 'failed')
+            ->groupBy('store_id')
+            ->select([
+                'store_id',
+                DB::raw('COUNT(*) as failed_webhook_count'),
+                DB::raw('MAX(id) as latest_failed_id'),
+            ])
+            ->get()
+            ->keyBy('store_id');
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+
+        return $stores->map(function (Store $store) use ($orderStats, $webhookStats, $nowWib) {
+            $orderRow = $orderStats->get($store->id);
+            $webhookRow = $webhookStats->get($store->id);
+
+            $pendingProcessCount = (int) ($orderRow->pending_process_count ?? 0);
+            $missingResiCount = (int) ($orderRow->missing_resi_count ?? 0);
+            $failedWebhookCount = (int) ($webhookRow->failed_webhook_count ?? 0);
+            $latestFailedId = $webhookRow->latest_failed_id ?? null;
+            $latestWebhookCode = $latestFailedId !== null
+                ? 'WH-'.strtoupper((string) $store->platform).'-'.$latestFailedId
+                : null;
+
+            $expireAt = $store->auth_expire_at
+                ?? $store->refresh_token_expires_at
+                ?? $store->access_token_expires_at;
+
+            $tokenStatus = 'unknown';
+            $tokenDaysRemaining = null;
+            $isH14Warning = false;
+
+            if ($expireAt !== null) {
+                $expireWib = $expireAt->copy()->setTimezone('Asia/Jakarta');
+                $tokenDaysRemaining = (int) $nowWib->copy()->startOfDay()->diffInDays($expireWib->copy()->startOfDay(), false);
+
+                if ($expireWib->lte($nowWib)) {
+                    $tokenStatus = 'expired';
+                    $isH14Warning = true;
+                } elseif ($tokenDaysRemaining <= 14) {
+                    $tokenStatus = 'warning_h14';
+                    $isH14Warning = true;
+                } else {
+                    $tokenStatus = 'ok';
+                }
+            }
+
+            $needsAction = $pendingProcessCount > 0
+                || $missingResiCount > 0
+                || $failedWebhookCount > 0
+                || $isH14Warning;
+
+            return [
+                'store_id' => (int) $store->id,
+                'store_name' => (string) $store->name,
+                'platform' => (string) $store->platform,
+                'sync_mode' => (string) $store->sync_mode,
+                'pending_process_count' => $pendingProcessCount,
+                'missing_resi_count' => $missingResiCount,
+                'token_status' => $tokenStatus,
+                'token_days_remaining' => $tokenDaysRemaining,
+                'is_h14_warning' => $isH14Warning,
+                'failed_webhook_count' => $failedWebhookCount,
+                'latest_webhook_code' => $latestWebhookCode,
+                'needs_action' => $needsAction,
+            ];
+        })->sortBy([
+            ['needs_action', 'desc'],
+            ['pending_process_count', 'desc'],
+            ['store_name', 'asc'],
+        ])->values()->all();
     }
 }

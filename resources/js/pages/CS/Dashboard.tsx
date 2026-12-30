@@ -1,3 +1,4 @@
+import { ApiStoreNotificationsPanel, type ApiStoreNotificationRow } from '@/components/api-store-notifications-panel';
 import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -60,6 +61,7 @@ interface CsDashboardProps {
     };
     perStore: CsStoreRow[];
     actionItems: ActionItemRow[];
+    apiStoreNotifications?: ApiStoreNotificationRow[];
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -72,6 +74,7 @@ export default function CsDashboard({
     monthSummary,
     perStore,
     actionItems,
+    apiStoreNotifications = [],
 }: CsDashboardProps) {
     const totals = perStore.reduce(
         (acc, row) => ({
@@ -117,6 +120,7 @@ export default function CsDashboard({
                 ) : (
                     <>
                         {/* 4 Top KPI Cards */}
+                        <ApiStoreNotificationsPanel notifications={apiStoreNotifications} />
                         <div className="grid gap-x-4 gap-y-8 pt-6 sm:grid-cols-2 lg:grid-cols-4">
                             <MaterialKpiCard
                                 title="Order Hari Ini"

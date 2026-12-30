@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\BulkImport;
-use App\Services\OrderService;
+use App\Services\OrderUpsertService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +21,7 @@ class ProcessBulkOrderImportJob implements ShouldQueue
         public int $bulkImportId,
     ) {}
 
-    public function handle(OrderService $orderService): void
+    public function handle(OrderUpsertService $orderUpsertService): void
     {
         /** @var BulkImport|null $bulkImport */
         $bulkImport = BulkImport::withoutGlobalScope('store')->find($this->bulkImportId);
@@ -36,6 +36,8 @@ class ProcessBulkOrderImportJob implements ShouldQueue
 
         $payload = json_decode((string) Storage::disk('local')->get($payloadPath), true);
         $actorId = (int) ($payload['actor_id'] ?? $bulkImport->user_id);
+        $adminOverride = (bool) ($payload['admin_override'] ?? false);
+        $overrideReason = isset($payload['override_reason']) ? (string) $payload['override_reason'] : null;
         $validOrders = $payload['valid_orders'] ?? [];
 
         $successRows = 0;
@@ -44,7 +46,13 @@ class ProcessBulkOrderImportJob implements ShouldQueue
         foreach ($validOrders as $orderData) {
             $itemCount = count($orderData['items'] ?? []);
             try {
-                $orderService->createOrder($orderData, $actorId);
+                $orderUpsertService->upsertOrder(
+                    data: array_merge($orderData, ['data_source' => 'csv_import']),
+                    actorId: $actorId,
+                    adminOverride: $adminOverride,
+                    overrideReason: $overrideReason,
+                    logOverrideAudit: false,
+                );
                 $successRows += $itemCount;
             } catch (Throwable) {
                 $additionalFailedRows += $itemCount;

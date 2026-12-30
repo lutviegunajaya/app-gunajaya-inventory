@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\ReconcileSaveRequest;
 use App\Http\Requests\Admin\ReconcileUploadRequest;
 use App\Jobs\ProcessReconciliationImportJob;
 use App\Models\DataTransfer;
+use App\Models\Order;
 use App\Models\Reconciliation;
 use App\Services\ReconciliationService;
 use Illuminate\Support\Facades\Storage;
@@ -44,8 +45,26 @@ class ReconciliationController extends Controller
                 'created_at' => $rec->created_at?->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB',
             ]);
 
+        $escrowOrders = Order::withoutGlobalScope('store')
+            ->with('store:id,name,platform')
+            ->whereNotNull('escrow_reconciled_at')
+            ->orderByDesc('escrow_reconciled_at')
+            ->limit(20)
+            ->get()
+            ->map(fn (Order $order) => [
+                'id' => $order->id,
+                'no_pesanan' => $order->no_pesanan,
+                'store_name' => $order->store?->name ?? '-',
+                'total_jual' => (float) $order->total_jual,
+                'estimated_payout' => ReconciliationService::calculateEstimatedPayout($order),
+                'escrow_payout_actual' => (float) $order->escrow_payout_actual,
+                'escrow_diff_amount' => (float) $order->escrow_diff_amount,
+                'escrow_reconciled_at' => $order->escrow_reconciled_at?->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB',
+            ]);
+
         return Inertia::render('Admin/Reconciliation', [
             'history' => $history,
+            'escrow_orders' => $escrowOrders,
         ]);
     }
 

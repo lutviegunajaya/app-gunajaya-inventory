@@ -46,8 +46,35 @@ interface StoreRow {
     name: string;
     platform: 'shopee' | 'tiktok_shop' | 'other';
     is_active: boolean;
+    sync_mode: 'manual_only' | 'api_active' | 'hybrid_fallback';
+    auth_expire_at: string | null;
+    auth_expire_days_left: number | null;
+    is_auth_expiring_soon: boolean;
+    has_access_token: boolean;
+    access_token_expires_at: string | null;
+    last_webhook_at: string | null;
+    last_webhook_status: string | null;
     cs: { id: number; name: string } | null;
     operator: { id: number; name: string } | null;
+}
+
+interface FailedLogRow {
+    id: number;
+    store_name: string;
+    provider: string;
+    event_code: string;
+    error_code: string;
+    error_message: string;
+    created_at: string | null;
+}
+
+interface ObservabilityData {
+    failed_logs: FailedLogRow[];
+    order_summary: {
+        unpaid_count: number;
+        cancelled_count: number;
+        rts_followup_overdue_count: number;
+    };
 }
 
 interface RoleOption {
@@ -59,6 +86,7 @@ interface UsersStoresProps {
     users: UserRow[];
     stores: StoreRow[];
     roles: RoleOption[];
+    observability?: ObservabilityData;
 }
 
 type TabKey = 'users' | 'stores' | 'assignments';
@@ -110,7 +138,7 @@ function formatUserStoresSummary(user: UserRow): string {
     return `${user.stores.length} toko: ${names.join(', ')}${suffix}`;
 }
 
-export default function UsersStoresIndex({ users, stores, roles }: UsersStoresProps) {
+export default function UsersStoresIndex({ users, stores, roles, observability }: UsersStoresProps) {
     const { props } = usePage<{ flash?: { success?: string; error?: string } }>();
     const [activeTab, setActiveTab] = useState<TabKey>('users');
 
@@ -490,88 +518,234 @@ export default function UsersStoresIndex({ users, stores, roles }: UsersStoresPr
 
                 {/* Tab 2: Toko */}
                 {activeTab === 'stores' && (
-                    <Card>
-                        <CardContent className="p-0">
-                            {stores.length === 0 ? (
-                                <div className="p-6">
-                                    <EmptyState
-                                        variant="default"
-                                        title="Belum ada toko"
-                                        description="Tambahkan toko Shopee atau TikTok Shop terlebih dahulu."
-                                        actionLabel="Tambah toko"
-                                        onAction={openCreateStore}
-                                    />
-                                </div>
-                            ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left text-sm">
-                                        <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-                                            <tr>
-                                                <th className="px-4 py-3">Nama Toko</th>
-                                                <th className="px-4 py-3">Platform</th>
-                                                <th className="px-4 py-3">CS Pengelola</th>
-                                                <th className="px-4 py-3">Operator Iklan</th>
-                                                <th className="px-4 py-3">Status</th>
-                                                <th className="px-4 py-3 text-right">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y">
-                                            {stores.map((store) => (
-                                                <tr
-                                                    key={store.id}
-                                                    className={!store.is_active ? 'bg-red-50/70' : ''}
-                                                >
-                                                    <td className="px-4 py-3 font-medium">{store.name}</td>
-                                                    <td className="px-4 py-3">
-                                                        <Badge variant="outline">{platformLabel(store.platform)}</Badge>
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        {store.cs ? store.cs.name : <span className="text-muted-foreground">-</span>}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        {store.operator ? store.operator.name : <span className="text-muted-foreground">-</span>}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        {store.is_active ? (
-                                                            <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-                                                                Aktif
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
-                                                                Nonaktif
-                                                            </Badge>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right">
-                                                        <div className="flex justify-end gap-1.5">
-                                                            <Button
-                                                                type="button"
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() => openEditStore(store)}
-                                                            >
-                                                                Ubah
-                                                            </Button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    router.post(`/pengaturan/toko/${store.id}/toggle`, {}, { preserveScroll: true })
-                                                                }
-                                                            >
-                                                                {store.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                                                            </Button>
-                                                        </div>
-                                                    </td>
+                    <div className="space-y-4">
+                        <Card>
+                            <CardContent className="p-0">
+                                {stores.length === 0 ? (
+                                    <div className="p-6">
+                                        <EmptyState
+                                            variant="default"
+                                            title="Belum ada toko"
+                                            description="Tambahkan toko Shopee atau TikTok Shop terlebih dahulu."
+                                            actionLabel="Tambah toko"
+                                            onAction={openCreateStore}
+                                        />
+                                    </div>
+                                ) : (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+                                                <tr>
+                                                    <th className="px-4 py-3">Nama Toko</th>
+                                                    <th className="px-4 py-3">Platform</th>
+                                                    <th className="px-4 py-3">Mode Sync</th>
+                                                    <th className="px-4 py-3">Token &amp; Webhook</th>
+                                                    <th className="px-4 py-3">CS Pengelola</th>
+                                                    <th className="px-4 py-3">Operator Iklan</th>
+                                                    <th className="px-4 py-3">Status</th>
+                                                    <th className="px-4 py-3 text-right">Aksi</th>
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                            </thead>
+                                            <tbody className="divide-y">
+                                                {stores.map((store) => (
+                                                    <tr
+                                                        key={store.id}
+                                                        className={!store.is_active ? 'bg-red-50/70' : ''}
+                                                    >
+                                                        <td className="px-4 py-3 font-medium">{store.name}</td>
+                                                        <td className="px-4 py-3">
+                                                            <Badge variant="outline">{platformLabel(store.platform)}</Badge>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <select
+                                                                aria-label={`Mode sync ${store.name}`}
+                                                                value={store.sync_mode}
+                                                                onChange={(e) =>
+                                                                    router.post(
+                                                                        `/pengaturan/toko/${store.id}/sync-mode`,
+                                                                        { sync_mode: e.target.value },
+                                                                        { preserveScroll: true }
+                                                                    )
+                                                                }
+                                                                className="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                                                            >
+                                                                <option value="manual_only">manual_only</option>
+                                                                <option value="api_active">api_active</option>
+                                                                <option value="hybrid_fallback">hybrid_fallback</option>
+                                                            </select>
+                                                        </td>
+                                                        <td className="px-4 py-3 text-xs">
+                                                            <div className="flex flex-col gap-1">
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <Badge
+                                                                        className={
+                                                                            store.has_access_token
+                                                                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-100'
+                                                                                : 'bg-slate-100 text-slate-700 hover:bg-slate-100'
+                                                                        }
+                                                                    >
+                                                                        {store.has_access_token ? 'Token Aktif' : 'Belum Terhubung'}
+                                                                    </Badge>
+                                                                    {store.last_webhook_status && (
+                                                                        <Badge
+                                                                            className={
+                                                                                store.last_webhook_status === 'failed'
+                                                                                    ? 'bg-red-100 text-red-800 hover:bg-red-100'
+                                                                                    : 'bg-blue-100 text-blue-800 hover:bg-blue-100'
+                                                                            }
+                                                                        >
+                                                                            WH: {store.last_webhook_status}
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+                                                                {store.is_auth_expiring_soon && (
+                                                                    <Badge className="w-fit bg-amber-100 text-amber-800 hover:bg-amber-100">
+                                                                        {store.auth_expire_days_left !== null && store.auth_expire_days_left <= 0
+                                                                            ? 'Otorisasi Kedaluwarsa'
+                                                                            : `H-${store.auth_expire_days_left} Kedaluwarsa`}
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            {store.cs ? store.cs.name : <span className="text-muted-foreground">-</span>}
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            {store.operator ? store.operator.name : <span className="text-muted-foreground">-</span>}
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            {store.is_active ? (
+                                                                <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                                                                    Aktif
+                                                                </Badge>
+                                                            ) : (
+                                                                <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+                                                                    Nonaktif
+                                                                </Badge>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right">
+                                                            <div className="flex flex-wrap justify-end gap-1.5">
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        router.post(`/pengaturan/toko/${store.id}/reauthorize`, {}, { preserveScroll: true })
+                                                                    }
+                                                                >
+                                                                    Re-Authorize
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    disabled={store.sync_mode === 'manual_only'}
+                                                                    onClick={() =>
+                                                                        router.post(`/pengaturan/toko/${store.id}/manual-sync`, {}, { preserveScroll: true })
+                                                                    }
+                                                                >
+                                                                    Sync Manual
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() => openEditStore(store)}
+                                                                >
+                                                                    Ubah
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        router.post(`/pengaturan/toko/${store.id}/toggle`, {}, { preserveScroll: true })
+                                                                    }
+                                                                >
+                                                                    {store.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                                                </Button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        {observability && (
+                            <div className="space-y-4">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <Card>
+                                        <CardContent className="p-4">
+                                            <div className="text-xs text-muted-foreground">Arsip UNPAID</div>
+                                            <div className="mt-1 text-2xl font-semibold">{observability.order_summary.unpaid_count}</div>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardContent className="p-4">
+                                            <div className="text-xs text-muted-foreground">Arsip CANCELLED</div>
+                                            <div className="mt-1 text-2xl font-semibold">{observability.order_summary.cancelled_count}</div>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardContent className="p-4">
+                                            <div className="text-xs text-muted-foreground">RTS Follow-up Overdue (&gt;24j)</div>
+                                            <div className="mt-1 text-2xl font-semibold text-amber-700">
+                                                {observability.order_summary.rts_followup_overdue_count}
+                                            </div>
+                                        </CardContent>
+                                    </Card>
                                 </div>
-                            )}
-                        </CardContent>
-                    </Card>
+
+                                <Card>
+                                    <CardContent className="p-4">
+                                        <h3 className="mb-3 text-sm font-semibold">Log Gagal Webhook / Token</h3>
+                                        {observability.failed_logs.length === 0 ? (
+                                            <p className="text-xs text-muted-foreground">Tidak ada log gagal webhook/token terbaru.</p>
+                                        ) : (
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-left text-xs">
+                                                    <thead className="border-b bg-muted/40 text-muted-foreground">
+                                                        <tr>
+                                                            <th className="px-3 py-2">Kode Error</th>
+                                                            <th className="px-3 py-2">Toko</th>
+                                                            <th className="px-3 py-2">Event</th>
+                                                            <th className="px-3 py-2">Pesan</th>
+                                                            <th className="px-3 py-2 text-right">Salin</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y">
+                                                        {observability.failed_logs.map((log) => (
+                                                            <tr key={log.id}>
+                                                                <td className="px-3 py-2 font-mono font-medium">{log.error_code}</td>
+                                                                <td className="px-3 py-2">{log.store_name}</td>
+                                                                <td className="px-3 py-2">{log.event_code}</td>
+                                                                <td className="px-3 py-2 text-red-700">{log.error_message}</td>
+                                                                <td className="px-3 py-2 text-right">
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        onClick={() => navigator.clipboard?.writeText(log.error_code)}
+                                                                    >
+                                                                        Salin Kode
+                                                                    </Button>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        )}
+                    </div>
                 )}
 
                 {/* Tab 3: Penugasan toko */}
