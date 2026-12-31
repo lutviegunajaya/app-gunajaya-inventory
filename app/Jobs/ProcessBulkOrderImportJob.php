@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\BulkImport;
+use App\Services\AuditLogService;
 use App\Services\OrderUpsertService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -21,7 +22,7 @@ class ProcessBulkOrderImportJob implements ShouldQueue
         public int $bulkImportId,
     ) {}
 
-    public function handle(OrderUpsertService $orderUpsertService): void
+    public function handle(OrderUpsertService $orderUpsertService, AuditLogService $auditLogService): void
     {
         /** @var BulkImport|null $bulkImport */
         $bulkImport = BulkImport::withoutGlobalScope('store')->find($this->bulkImportId);
@@ -63,6 +64,23 @@ class ProcessBulkOrderImportJob implements ShouldQueue
             'success_count' => $successRows,
             'failed_count' => $bulkImport->failed_count + $additionalFailedRows,
         ]);
+
+        if ($additionalFailedRows > 0) {
+            $auditLogService->log(
+                action: 'bulk_order_import_partial_failure',
+                tableName: 'bulk_imports',
+                recordId: $bulkImport->id,
+                oldValues: null,
+                newValues: [
+                    'store_id' => $bulkImport->store_id,
+                    'success_rows' => $successRows,
+                    'additional_failed_rows' => $additionalFailedRows,
+                    'total_failed_rows' => $bulkImport->failed_count + $additionalFailedRows,
+                ],
+                reason: 'Sebagian baris impor massal gagal saat eksekusi job (stok tidak cukup / duplikat resi / validasi).',
+                userId: $actorId,
+            );
+        }
 
         Storage::disk('local')->delete($payloadPath);
     }

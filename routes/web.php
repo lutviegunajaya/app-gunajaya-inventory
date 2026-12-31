@@ -129,11 +129,15 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('ubah-status-massal/{bulkImport}/baris-gagal', [BulkStatusController::class, 'downloadErrors'])->name('bulk-status.errors');
 
         Route::post('ubah-status-massal-pilihan', [SalesController::class, 'bulkUpdateStatus'])->name('bulk-update');
+        Route::get('orders/{order}/label-pdf', [SalesController::class, 'downloadLabel'])->name('orders.label-pdf');
+        Route::post('batch-label-pdf', [SalesController::class, 'downloadBatchLabels'])->name('batch-label-pdf');
         Route::post('hapus-massal', [SalesController::class, 'bulkDestroy'])->name('bulk-destroy');
         Route::get('{order}/rincian', [SalesController::class, 'show'])->name('show');
         Route::post('{order}/status', [SalesController::class, 'updateStatus'])->name('update-status');
         Route::post('{order}/retur', [SalesController::class, 'markReturn'])->name('mark-return');
         Route::post('{order}/rts-followup', [SalesController::class, 'updateRtsFollowup'])->name('rts-followup');
+        Route::post('orders/{order}/arrange-shipment', [SalesController::class, 'arrangeShipment'])->name('orders.arrange-shipment');
+        Route::post('orders/bulk-arrange-shipment', [SalesController::class, 'bulkArrangeShipment'])->name('orders.bulk-arrange-shipment');
     });
 
     Route::middleware('role:admin')->group(function () {
@@ -207,6 +211,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('toko/{store}/toggle', [UserStoreController::class, 'toggleStoreActive'])->name('stores.toggle');
         Route::post('toko/{store}/penugasan', [UserStoreController::class, 'reassignStore'])->name('stores.reassign');
         Route::post('toko/{store}/sync-mode', [UserStoreController::class, 'updateSyncMode'])->name('stores.sync-mode');
+        Route::post('toko/{store}/arrange-shipment', [UserStoreController::class, 'toggleArrangeShipment'])->name('stores.arrange-shipment');
+        Route::post('toko/{store}/bulk-arrange-shipment', [UserStoreController::class, 'toggleBulkArrangeShipment'])->name('stores.bulk-arrange-shipment');
         Route::post('toko/{store}/reauthorize', [UserStoreController::class, 'reauthorizeStore'])->name('stores.reauthorize');
         Route::get('toko/{store}/oauth/authorize', [MarketplaceOAuthController::class, 'authorize'])->name('stores.oauth.authorize');
         Route::get('oauth/{platform}/callback', [MarketplaceOAuthController::class, 'callback'])

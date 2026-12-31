@@ -9,6 +9,7 @@ use App\Models\OrderStatusLog;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Marketplace\MarketplaceStatusMapper;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -73,6 +74,7 @@ class OrderUpsertService
         protected PricingService $pricingService,
         protected ProfitCalculatorService $profitCalculator,
         protected AuditLogService $auditLog,
+        protected MarketplaceStatusMapper $statusMapper,
     ) {}
 
     /**
@@ -132,9 +134,7 @@ class OrderUpsertService
         $storeId = (int) $data['store_id'];
         $noPesanan = trim((string) $data['no_pesanan']);
         $dataSource = (string) ($data['data_source'] ?? 'manual_input');
-        $marketplaceStatus = isset($data['marketplace_status'])
-            ? strtoupper(trim((string) $data['marketplace_status']))
-            : null;
+        $marketplaceStatus = $this->statusMapper->normalize($data['marketplace_status'] ?? null);
 
         return DB::transaction(function () use (
             $data,
@@ -157,12 +157,16 @@ class OrderUpsertService
                 ->first();
 
             if ($existing) {
+                if (in_array($dataSource, ['csv_import', 'manual_input'], true)) {
+                    return $existing->fresh(['items', 'store']);
+                }
+
                 return $this->updateExistingOrder($existing, $data, $marketplaceStatus, $actorId);
             }
 
             $this->assertCanCreateOrder($store, $dataSource, $actor, $adminOverride, $overrideReason, $logOverrideAudit);
 
-            if ($marketplaceStatus !== null && in_array($marketplaceStatus, self::ARCHIVE_MARKETPLACE_STATUSES, true)) {
+            if ($this->statusMapper->isArchiveStatus($marketplaceStatus)) {
                 return $this->createArchivedOrder($data, $storeId, $noPesanan, $dataSource, $marketplaceStatus, $actorId);
             }
 
@@ -171,12 +175,34 @@ class OrderUpsertService
                 $actorId
             );
 
-            $order->forceFill([
+            $mapped = $this->statusMapper->map($marketplaceStatus, $order->id, $store->platform, $actorId);
+            $fillData = [
                 'data_source' => $dataSource,
                 'marketplace_status' => $marketplaceStatus,
                 'shipping_label_path' => $data['shipping_label_path'] ?? null,
                 'ship_by_date' => $data['ship_by_date'] ?? null,
-            ])->save();
+            ];
+
+            if (! $mapped['is_unknown'] && $mapped['status_pesanan'] !== null) {
+                // Untuk toko manual_only atau input manual/CSV, order baru tetap langsung masuk sedang_diproses
+                $isApiModeOrder = in_array($store->sync_mode, ['api_active', 'hybrid_fallback'], true)
+                    && in_array($dataSource, ['api_webhook', 'api_poll'], true);
+
+                if ($mapped['status_pesanan'] === 'perlu_diproses' && ! $isApiModeOrder) {
+                    $fillData['status_pesanan'] = 'sedang_diproses';
+                } else {
+                    $fillData['status_pesanan'] = $mapped['status_pesanan'];
+                }
+
+                if ($mapped['is_rts']) {
+                    $now = now();
+                    $fillData['rts_flag'] = true;
+                    $fillData['rts_detected_at'] = $now;
+                    $fillData['rts_followup_status'] = 'pending_followup';
+                }
+            }
+
+            $order->forceFill($fillData)->save();
 
             return $order->fresh(['items', 'store']);
         });
@@ -191,6 +217,15 @@ class OrderUpsertService
             unset($updates[$lockedField]);
         }
 
+        // Jangan menimpa no_resi yang sudah ada dengan nilai kosong, atau pada order yang dibatalkan / label_locked
+        if (
+            (array_key_exists('no_resi', $updates) && trim((string) $updates['no_resi']) === '')
+            || ($existing->label_locked ?? false)
+            || $existing->status_pesanan === 'dibatalkan'
+        ) {
+            unset($updates['no_resi'], $updates['shipping_label_path']);
+        }
+
         if ($marketplaceStatus !== null) {
             $updates['marketplace_status'] = $marketplaceStatus;
 
@@ -198,14 +233,31 @@ class OrderUpsertService
             if (
                 $existing->status_gudang === 'archived'
                 && $existing->status_pesanan === 'unpaid'
-                && ! in_array($marketplaceStatus, self::ARCHIVE_MARKETPLACE_STATUSES, true)
+                && ! $this->statusMapper->isArchiveStatus($marketplaceStatus)
             ) {
                 return $this->promoteArchivedOrderToActive($existing, $updates, $marketplaceStatus, $actorId);
             }
 
             // Celah #4: Penanganan CANCELLED yang aman sesuai status gudang/pesanan
-            if ($marketplaceStatus === 'CANCELLED') {
+            if ($this->statusMapper->isCancellationStatus($marketplaceStatus)) {
                 return $this->handleWebhookCancellation($existing, $updates, $actorId);
+            }
+
+            $mapped = $this->statusMapper->map($marketplaceStatus, $existing->id, $existing->store?->platform, $actorId);
+            if (! $mapped['is_unknown'] && $mapped['status_pesanan'] !== null) {
+                if (! in_array($existing->status_pesanan, ['dibatalkan', 'retur'], true)) {
+                    if ($mapped['status_pesanan'] !== $existing->status_pesanan) {
+                        $updates['status_pesanan'] = $mapped['status_pesanan'];
+                        $updates['marketplace_status_changed_at'] = now();
+                    }
+
+                    if ($mapped['is_rts']) {
+                        $now = now();
+                        $updates['rts_flag'] = true;
+                        $updates['rts_detected_at'] = $existing->rts_detected_at ?? $now;
+                        $updates['rts_followup_status'] = $existing->rts_followup_status ?? 'pending_followup';
+                    }
+                }
             }
         }
 
@@ -303,11 +355,31 @@ class OrderUpsertService
     }
 
     /**
+     * Tangani pembatalan marketplace (webhook maupun polling/sync job) secara terpusat dan idempoten.
+     */
+    public function handleMarketplaceCancellation(
+        Order $existing,
+        array $updates = [],
+        int $actorId = 0,
+        string $source = 'api_webhook',
+    ): Order {
+        return DB::transaction(function () use ($existing, $updates, $actorId, $source) {
+            $locked = Order::query()
+                ->where('store_id', $existing->store_id)
+                ->where('no_pesanan', $existing->no_pesanan)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            return $this->handleWebhookCancellation($locked, $updates, $actorId, $source);
+        });
+    }
+
+    /**
      * Tangani webhook CANCELLED sesuai status gudang:
      * - Sudah diterima_kurir / dikirim / selesai -> alur RTS/Retur tanpa auto-restock fisik.
      * - Masih menunggu_packing / proses_packing -> lepas stock_reserved & ubah ke dibatalkan.
      */
-    protected function handleWebhookCancellation(Order $existing, array $updates, int $actorId): Order
+    protected function handleWebhookCancellation(Order $existing, array $updates, int $actorId, string $source = 'api_webhook'): Order
     {
         if (in_array($existing->status_pesanan, ['dibatalkan', 'retur'], true)) {
             if ($updates !== []) {
@@ -426,8 +498,8 @@ class OrderUpsertService
                 tableName: 'orders',
                 recordId: $existing->id,
                 oldValues: ['status_gudang' => $oldGudang, 'status_pesanan' => $oldPesanan],
-                newValues: ['status_gudang' => 'archived', 'status_pesanan' => 'dibatalkan'],
-                reason: 'Webhook CANCELLED sebelum serah terima kurir; stok reservasi dilepas.',
+                newValues: ['status_gudang' => 'archived', 'status_pesanan' => 'dibatalkan', 'label_locked' => true, 'source' => $source],
+                reason: "Pembatalan marketplace ({$source}) sebelum serah terima kurir; stok reservasi dilepas dan label dikunci.",
                 userId: $actorId,
             );
 
@@ -488,7 +560,7 @@ class OrderUpsertService
             'data_source' => $dataSource,
             'marketplace_status' => $marketplaceStatus,
             'status_gudang' => 'archived',
-            'status_pesanan' => $marketplaceStatus === 'CANCELLED' ? 'dibatalkan' : 'unpaid',
+            'status_pesanan' => $this->statusMapper->isCancellationStatus($marketplaceStatus) ? 'dibatalkan' : 'unpaid',
             'total_jual' => $totalJual,
             'total_hpp' => $totalHpp,
         ]);

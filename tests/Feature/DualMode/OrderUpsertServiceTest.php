@@ -422,4 +422,108 @@ class OrderUpsertServiceTest extends TestCase
         $this->assertSame(0, $ctx['product']->fresh()->stock_physical);
         $this->assertSame(0, $ctx['product']->fresh()->stock_reserved);
     }
+
+    public function test_csv_import_does_not_overwrite_existing_or_locked_order_and_empty_resi_is_ignored(): void
+    {
+        $ctx = $this->seedContext('hybrid_fallback');
+        $service = app(OrderUpsertService::class);
+
+        $created = $service->upsertOrder([
+            'store_id' => $ctx['store']->id,
+            'no_pesanan' => 'SHP-HYBRID-LOCK-1',
+            'nama_penerima' => 'Budi',
+            'courier_id' => $ctx['courier']->id,
+            'no_resi' => 'RESI-ASLI-001',
+            'data_source' => 'api_webhook',
+            'marketplace_status' => 'READY_TO_SHIP',
+            'items' => [
+                ['product_id' => $ctx['product']->id, 'qty' => 1, 'harga_jual_per_pcs' => 25000],
+            ],
+        ], $ctx['cs']->id);
+
+        $created->forceFill(['status_pesanan' => 'dibatalkan'])->save();
+
+        // Late CSV import with same (store_id, no_pesanan) and empty/different resi must not overwrite
+        $afterCsv = $service->upsertOrder([
+            'store_id' => $ctx['store']->id,
+            'no_pesanan' => 'SHP-HYBRID-LOCK-1',
+            'nama_penerima' => 'Budi Baru',
+            'courier_id' => $ctx['courier']->id,
+            'no_resi' => '',
+            'data_source' => 'csv_import',
+            'items' => [
+                ['product_id' => $ctx['product']->id, 'qty' => 1, 'harga_jual_per_pcs' => 25000],
+            ],
+        ], $ctx['cs']->id);
+
+        $this->assertSame($created->id, $afterCsv->id);
+        $this->assertSame('RESI-ASLI-001', $afterCsv->no_resi);
+        $this->assertSame('dibatalkan', $afterCsv->status_pesanan);
+
+        // API webhook with empty no_resi must also not wipe existing no_resi
+        $afterEmptyWebhook = $service->upsertOrder([
+            'store_id' => $ctx['store']->id,
+            'no_pesanan' => 'SHP-HYBRID-LOCK-1',
+            'nama_penerima' => 'Budi',
+            'courier_id' => $ctx['courier']->id,
+            'no_resi' => '',
+            'data_source' => 'api_webhook',
+            'marketplace_status' => 'READY_TO_SHIP',
+            'items' => [
+                ['product_id' => $ctx['product']->id, 'qty' => 1, 'harga_jual_per_pcs' => 25000],
+            ],
+        ], $ctx['cs']->id);
+
+        $this->assertSame('RESI-ASLI-001', $afterEmptyWebhook->no_resi);
+    }
+
+    public function test_duplicate_no_resi_across_api_and_manual_is_rejected_and_scientific_notation_normalized(): void
+    {
+        $ctx = $this->seedContext('hybrid_fallback');
+        $service = app(OrderUpsertService::class);
+
+        $service->upsertOrder([
+            'store_id' => $ctx['store']->id,
+            'no_pesanan' => 'SHP-API-RESI-1',
+            'nama_penerima' => 'Ani',
+            'courier_id' => $ctx['courier']->id,
+            'no_resi' => 'RESI-UNIK-999',
+            'data_source' => 'api_webhook',
+            'marketplace_status' => 'READY_TO_SHIP',
+            'items' => [
+                ['product_id' => $ctx['product']->id, 'qty' => 1, 'harga_jual_per_pcs' => 25000],
+            ],
+        ], $ctx['cs']->id);
+
+        try {
+            $service->upsertOrder([
+                'store_id' => $ctx['store']->id,
+                'no_pesanan' => 'SHP-MANUAL-RESI-2',
+                'nama_penerima' => 'Budi',
+                'courier_id' => $ctx['courier']->id,
+                'no_resi' => 'RESI-UNIK-999',
+                'data_source' => 'manual_input',
+                'items' => [
+                    ['product_id' => $ctx['product']->id, 'qty' => 1, 'harga_jual_per_pcs' => 25000],
+                ],
+            ], $ctx['cs']->id);
+            $this->fail('Expected ValidationException for duplicate no_resi across modes.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('no_resi', $e->errors());
+        }
+
+        $bulkService = app(\App\Services\BulkOrderService::class);
+        $normalized = $bulkService->normalizeMarketplaceRow([
+            'no_pesanan' => '2.41231E+13',
+            'no_resi' => '9.87654E+11',
+            'sku' => 'SKU-001',
+            'qty' => '1',
+            'harga_jual' => '25000',
+            'nama_penerima' => 'Ani',
+            'kurir' => 'JNE',
+        ]);
+
+        $this->assertSame('24123100000000', $normalized['no_pesanan']);
+        $this->assertSame('987654000000', $normalized['no_resi']);
+    }
 }

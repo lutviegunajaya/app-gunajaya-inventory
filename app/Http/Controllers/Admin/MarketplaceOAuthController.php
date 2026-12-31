@@ -22,17 +22,19 @@ class MarketplaceOAuthController extends Controller
      */
     public function authorize(Request $request, Store $store): RedirectResponse
     {
-        if (! in_array($store->platform, ['shopee', 'tiktok'], true)) {
+        if (! in_array($store->platform, ['shopee', 'tiktok', 'tiktok_shop'], true)) {
             return redirect()
                 ->route('admin.users.index')
                 ->with('error', "Platform {$store->platform} tidak mendukung OAuth marketplace.");
         }
 
+        $oauthPlatform = $store->platform === 'tiktok_shop' ? 'tiktok' : $store->platform;
+
         $state = Str::random(40);
         $request->session()->put(self::SESSION_KEY, [
             'state' => $state,
             'store_id' => $store->id,
-            'platform' => $store->platform,
+            'platform' => $oauthPlatform,
             'user_id' => $request->user()->id,
             'expires_at' => now()->addMinutes(15)->timestamp,
         ]);
@@ -110,7 +112,7 @@ class MarketplaceOAuthController extends Controller
             && ($sessionData['platform'] ?? null) === $platform
             && (int) ($sessionData['expires_at'] ?? 0) >= now()->timestamp;
 
-        if (! $isValidState || $code === '') {
+        if (! $isValidState) {
             AuditLog::create([
                 'user_id' => $request->user()->id,
                 'action' => 'store_oauth_callback_failed',
@@ -118,13 +120,56 @@ class MarketplaceOAuthController extends Controller
                 'record_id' => $sessionData['store_id'] ?? null,
                 'new_values' => [
                     'platform' => $platform,
-                    'reason' => ! $isValidState ? 'invalid_or_expired_state' : 'missing_code',
+                    'reason' => 'invalid_or_expired_state',
                 ],
             ]);
 
             return redirect()
                 ->route('admin.users.index')
-                ->with('error', 'Callback OAuth gagal: state tidak valid/kedaluwarsa atau kode otorisasi kosong.');
+                ->with('error', 'Callback OAuth gagal: state tidak valid atau telah kedaluwarsa.');
+        }
+
+        $oauthError = (string) $request->query('error', '');
+        if ($oauthError !== '') {
+            $oauthErrorDesc = (string) $request->query('error_description', $oauthError);
+
+            Log::warning('WH-OAuth-Callback: otorisasi ditolak atau gagal dari marketplace', [
+                'store_id' => $sessionData['store_id'] ?? null,
+                'platform' => $platform,
+                'error' => Str::limit($oauthError, 100),
+            ]);
+
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'store_oauth_callback_failed',
+                'table_name' => 'stores',
+                'record_id' => $sessionData['store_id'] ?? null,
+                'new_values' => [
+                    'platform' => $platform,
+                    'reason' => Str::limit("marketplace_error: {$oauthErrorDesc}", 200),
+                ],
+            ]);
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', "Otorisasi OAuth {$platform} dibatalkan atau ditolak: ".Str::limit($oauthErrorDesc, 150));
+        }
+
+        if ($code === '') {
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'store_oauth_callback_failed',
+                'table_name' => 'stores',
+                'record_id' => $sessionData['store_id'] ?? null,
+                'new_values' => [
+                    'platform' => $platform,
+                    'reason' => 'missing_code',
+                ],
+            ]);
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', 'Callback OAuth gagal: kode otorisasi kosong.');
         }
 
         $store = Store::find($sessionData['store_id'] ?? null);

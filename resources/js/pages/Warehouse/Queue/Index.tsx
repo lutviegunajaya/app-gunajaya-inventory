@@ -43,6 +43,7 @@ interface Props {
     };
     stores: { id: number; name: string; platform: string; sync_mode?: string }[];
     couriers: { id: number; official_name: string }[];
+    activePrintSetting?: { id: number; name: string; paper_size: string; printer_type: string } | null;
 }
 
 export default function QueueIndex({
@@ -53,6 +54,7 @@ export default function QueueIndex({
     selectableIds,
     filters,
     stores,
+    activePrintSetting,
     couriers,
 }: Props) {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -97,6 +99,8 @@ export default function QueueIndex({
 
     const allPageSelected =
         pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id));
+    const somePageSelected =
+        pageSelectableIds.some((id) => selectedIds.includes(id)) && !allPageSelected;
 
     const togglePageAll = () => {
         if (allPageSelected) {
@@ -287,7 +291,15 @@ export default function QueueIndex({
                         { key: 'all', label: `Semua ${counts.all}` },
                         { key: 'menunggu_packing', label: `Menunggu Packing ${counts.menunggu_packing}` },
                         { key: 'proses_packing', label: `Proses Packing ${counts.proses_packing}` },
-                        { key: 'diterima_kurir', label: `Diterima Kurir (selesai packing) ${counts.diterima_kurir}` },
+                        ...(() => {
+                            const selectedStore = stores.find((s) => String(s.id) === String(filters.store_id));
+                            const isDualModeRestricted =
+                                selectedStore?.sync_mode === 'api_active' ||
+                                selectedStore?.sync_mode === 'hybrid_fallback';
+                            return isDualModeRestricted
+                                ? []
+                                : [{ key: 'diterima_kurir', label: `Diterima Kurir (selesai packing) ${counts.diterima_kurir}` }];
+                        })(),
                     ].map((tab) => (
                         <button
                             key={tab.key}
@@ -330,7 +342,11 @@ export default function QueueIndex({
                             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                                 <tr>
                                     <th className="w-10 px-3 py-3">
-                                        <Checkbox checked={allPageSelected} onCheckedChange={togglePageAll} />
+                                        <Checkbox
+                                            checked={allPageSelected ? true : somePageSelected ? 'indeterminate' : false}
+                                            onCheckedChange={togglePageAll}
+                                            aria-label="Pilih semua baris di halaman ini"
+                                        />
                                     </th>
                                     <th className="px-3 py-3">No. pesanan</th>
                                     <th className="px-3 py-3">Toko</th>
@@ -384,7 +400,16 @@ export default function QueueIndex({
                                                                   : 'Manual'}
                                                         </span>
                                                     )}
-                                                </div>
+                                                    {selectedIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+                                >
+                                    Bersihkan pilihan ({selectedIds.length})
+                                </button>
+                            )}
+                        </div>
                                             </td>
                                             <td className="px-3 py-2.5">{order.courier?.official_name ?? '-'}</td>
                                             <td className="px-3 py-2.5 font-mono text-xs">
@@ -421,7 +446,16 @@ export default function QueueIndex({
                                                     >
                                                         Packing
                                                     </Link>
-                                                </div>
+                                                    {selectedIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+                                >
+                                    Bersihkan pilihan ({selectedIds.length})
+                                </button>
+                            )}
+                        </div>
                                             </td>
                                         </tr>
                                     );
@@ -454,6 +488,15 @@ export default function QueueIndex({
                                     Pilih semua hasil filter ({selectableIds.length} yang bisa dicentang)
                                 </button>
                             )}
+                            {selectedIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+                                >
+                                    Bersihkan pilihan ({selectedIds.length})
+                                </button>
+                            )}
                         </div>
                     </div>
                 )}
@@ -462,8 +505,24 @@ export default function QueueIndex({
             {/* Bottom Sticky Selection Bar */}
             {selectedIds.length > 0 && (
                 <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-slate-900 px-6 py-3 text-white shadow-lg">
-                    <div className="mx-auto flex max-w-7xl items-center justify-between">
-                        <span className="text-sm font-semibold">{selectedIds.length} order dipilih</span>
+                    <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-col">
+                            <span className="text-sm font-semibold">{selectedIds.length} order dipilih</span>
+                            <span className="text-[11px] text-slate-300">
+                                {activePrintSetting
+                                    ? `Printer aktif: ${activePrintSetting.name} (${activePrintSetting.paper_size}) · PDF bawaan marketplace`
+                                    : 'Format PDF label mengikuti ukuran bawaan Shopee/TikTok (atur skala di dialog print)'}
+                            </span>
+                            {selectedIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+                                >
+                                    Bersihkan pilihan ({selectedIds.length})
+                                </button>
+                            )}
+                        </div>
                         <div className="flex items-center gap-2">
                             <form method="POST" action="/gudang/antrean/batch-label-pdf" className="inline">
                                 <input
@@ -489,6 +548,15 @@ export default function QueueIndex({
                             <Button type="button" onClick={openPickingList}>
                                 Rincian Barang ({selectedIds.length})
                             </Button>
+                            {selectedIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+                                >
+                                    Bersihkan pilihan ({selectedIds.length})
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>

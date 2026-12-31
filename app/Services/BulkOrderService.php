@@ -87,15 +87,36 @@ class BulkOrderService
 
         return [
             'toko' => $pick($aliases['toko'] ?? ['toko']),
-            'no_pesanan' => $pick($aliases['no_pesanan'] ?? ['no_pesanan']),
+            'no_pesanan' => $this->normalizeIdentifierValue($pick($aliases['no_pesanan'] ?? ['no_pesanan'])),
             'sku' => $pick($aliases['sku'] ?? ['sku']),
             'qty' => $pick($aliases['qty'] ?? ['qty']),
             'harga_jual' => $hargaRaw,
             'nama_penerima' => $pick($aliases['nama_penerima'] ?? ['nama_penerima']),
             'kurir' => $pick($aliases['kurir'] ?? ['kurir']),
-            'no_resi' => $pick($aliases['no_resi'] ?? ['no_resi']),
+            'no_resi' => $this->normalizeIdentifierValue($pick($aliases['no_resi'] ?? ['no_resi'])),
             'catatan' => $pick($aliases['catatan'] ?? ['catatan']),
         ];
+    }
+
+    /**
+     * Normalize identifier fields (no_pesanan, no_resi) from Excel/CSV,
+     * converting scientific notation (e.g. 2.41231E+13) back to plain digits.
+     */
+    protected function normalizeIdentifierValue(string $value): string
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        if (preg_match('/^\d+(?:\.\d+)?[eE][+-]?\d+$/', $trimmed) === 1) {
+            $formatted = number_format((float) $trimmed, 0, '', '');
+            if ($formatted !== '') {
+                return $formatted;
+            }
+        }
+
+        return $trimmed;
     }
 
     /**

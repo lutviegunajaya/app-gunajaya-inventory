@@ -20,6 +20,21 @@ class BulkStatusService
     public function preview(UploadedFile $file, int $storeId, User $user): array
     {
         $store = Store::findOrFail($storeId);
+        if ($store->sync_mode === 'api_active' && $user->role !== 'admin') {
+            app(AuditLogService::class)->log(
+                'order.bulk_status_csv_rejected',
+                'stores',
+                $store->id,
+                null,
+                ['sync_mode' => $store->sync_mode],
+                'Ditolak: preview ubah status CSV pada toko mode API Aktif (non-admin)',
+                $user->id
+            );
+            throw ValidationException::withMessages([
+                'store_id' => 'Toko ini menggunakan mode API Aktif. Ubah status massal CSV dinonaktifkan karena status mengikuti API.',
+            ]);
+        }
+        $store = Store::findOrFail($storeId);
         if ($user->role !== 'admin') {
             $hasAccess = $user->userStores()->where('store_id', $storeId)->exists();
             if (! $hasAccess) {
@@ -74,6 +89,8 @@ class BulkStatusService
                     $error = "status '{$rawStatus}' tidak dikenali";
                 } elseif ($order->status_pesanan === 'pesanan_selesai') {
                     $error = 'sudah Selesai dan terkunci';
+                } elseif ($order->status_pesanan === 'dibatalkan' || ($order->label_locked ?? false)) {
+                    $error = 'sudah dibatalkan atau terkunci (label_locked)';
                 } elseif ($normalizedStatus === 'dibatalkan' && $order->status_gudang !== 'menunggu_packing') {
                     $error = 'sudah Proses Packing, hubungi admin';
                 } elseif ($normalizedStatus === 'retur') {
@@ -114,6 +131,29 @@ class BulkStatusService
 
     public function confirm(array $payload, User $user): BulkImport
     {
+        $store = Store::findOrFail((int) $payload['store_id']);
+        if ($store->sync_mode === 'api_active' && $user->role !== 'admin') {
+            app(AuditLogService::class)->log(
+                'order.bulk_status_csv_rejected',
+                'stores',
+                $store->id,
+                null,
+                ['sync_mode' => $store->sync_mode],
+                'Ditolak: konfirmasi ubah status CSV pada toko mode API Aktif (non-admin)',
+                $user->id
+            );
+            throw ValidationException::withMessages([
+                'store_id' => 'Toko ini menggunakan mode API Aktif. Ubah status massal CSV dinonaktifkan karena status mengikuti API.',
+            ]);
+        }
+        if ($user->role !== 'admin') {
+            $hasAccess = $user->userStores()->where('store_id', $store->id)->exists();
+            if (! $hasAccess) {
+                throw ValidationException::withMessages([
+                    'store_id' => 'Anda tidak memiliki akses ke toko ini.',
+                ]);
+            }
+        }
         $errorFilePath = null;
         $failedRows = $payload['failed_rows'] ?? [];
 
@@ -157,10 +197,11 @@ class BulkStatusService
         $lower = mb_strtolower(trim($raw));
 
         return match ($lower) {
-            'pesanan selesai', 'selesai', 'pesanan_selesai' => 'pesanan_selesai',
-            'retur' => 'retur',
-            'dibatalkan', 'batal' => 'dibatalkan',
-            'sedang dikirim', 'dikirim', 'sedang_dikirim' => 'sedang_dikirim',
+            'pesanan selesai', 'selesai', 'pesanan_selesai', 'completed' => 'pesanan_selesai',
+            'sedang diproses', 'diproses', 'sedang_diproses', 'processing' => 'sedang_diproses',
+            'retur', 'returned', 'return' => 'retur',
+            'dibatalkan', 'batal', 'cancelled', 'canceled' => 'dibatalkan',
+            'sedang dikirim', 'dikirim', 'sedang_dikirim', 'shipped' => 'sedang_dikirim',
             default => null,
         };
     }

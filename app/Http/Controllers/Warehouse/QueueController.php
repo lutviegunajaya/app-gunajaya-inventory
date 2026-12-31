@@ -41,6 +41,9 @@ class QueueController extends Controller
             'filters' => $filters,
             'stores' => Store::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'platform', 'sync_mode']),
             'couriers' => Courier::query()->where('is_active', true)->orderBy('official_name')->get(['id', 'official_name']),
+            'activePrintSetting' => \App\Models\PrintSetting::query()
+                ->where('is_active', true)
+                ->first(['id', 'name', 'paper_size', 'printer_type']),
         ]);
     }
 

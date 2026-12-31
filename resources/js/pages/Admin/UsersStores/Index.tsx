@@ -44,9 +44,14 @@ interface UserRow {
 interface StoreRow {
     id: number;
     name: string;
-    platform: 'shopee' | 'tiktok_shop' | 'other';
+    platform: 'shopee' | 'tiktok' | 'tiktok_shop' | 'other';
     is_active: boolean;
     sync_mode: 'manual_only' | 'api_active' | 'hybrid_fallback';
+    allow_api_arrange_shipment: boolean;
+    allow_api_bulk_arrange_shipment: boolean;
+    credentials_configured: boolean;
+    oauth_connected: boolean;
+    can_enable_api_arrange_shipment: boolean;
     auth_expire_at: string | null;
     auth_expire_days_left: number | null;
     is_auth_expiring_soon: boolean;
@@ -115,6 +120,7 @@ function platformLabel(platform: string): string {
     switch (platform) {
         case 'shopee':
             return 'Shopee';
+        case 'tiktok':
         case 'tiktok_shop':
             return 'TikTok Shop';
         default:
@@ -573,6 +579,58 @@ export default function UsersStoresIndex({ users, stores, roles, observability }
                                                                 <option value="api_active">api_active</option>
                                                                 <option value="hybrid_fallback">hybrid_fallback</option>
                                                             </select>
+                                                            {(store.platform === 'shopee' || store.platform === 'tiktok_shop' || (store.platform as string) === 'tiktok') &&
+                                                                store.sync_mode !== 'manual_only' && (
+                                                                    <div className="mt-2 flex flex-col gap-1">
+                                                                        <label
+                                                                            title={!store.can_enable_api_arrange_shipment ? 'Lengkapi kredensial .env & selesaikan OAuth toko terlebih dahulu' : undefined}
+                                                                            className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${store.can_enable_api_arrange_shipment || store.allow_api_arrange_shipment ? 'cursor-pointer text-slate-700' : 'cursor-not-allowed text-slate-400'}`}
+                                                                        >
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                checked={store.allow_api_arrange_shipment}
+                                                                                disabled={!store.can_enable_api_arrange_shipment && !store.allow_api_arrange_shipment}
+                                                                                onChange={(e) =>
+                                                                                    router.post(
+                                                                                        `/pengaturan/toko/${store.id}/arrange-shipment`,
+                                                                                        { allow_api_arrange_shipment: e.target.checked },
+                                                                                        { preserveScroll: true }
+                                                                                    )
+                                                                                }
+                                                                                className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+                                                                            />
+                                                                            <span>Aktifkan Atur Pengiriman (API)</span>
+                                                                        </label>
+                                                                        <label
+                                                                            title={(!store.allow_api_arrange_shipment || !store.can_enable_api_arrange_shipment) ? 'Lengkapi kredensial .env, selesaikan OAuth toko, dan aktifkan Atur Pengiriman (API) terlebih dahulu' : undefined}
+                                                                            className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${store.allow_api_arrange_shipment && store.can_enable_api_arrange_shipment ? 'cursor-pointer text-slate-700' : 'cursor-not-allowed text-slate-400'}`}
+                                                                        >
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                checked={store.allow_api_bulk_arrange_shipment}
+                                                                                disabled={!store.allow_api_arrange_shipment || !store.can_enable_api_arrange_shipment}
+                                                                                onChange={(e) =>
+                                                                                    router.post(
+                                                                                        `/pengaturan/toko/${store.id}/bulk-arrange-shipment`,
+                                                                                        { allow_api_bulk_arrange_shipment: e.target.checked },
+                                                                                        { preserveScroll: true }
+                                                                                    )
+                                                                                }
+                                                                                className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+                                                                            />
+                                                                            <span>Aktifkan Bulk Atur Pengiriman (API)</span>
+                                                                        </label>
+                                                                        {!store.can_enable_api_arrange_shipment ? (
+                                                                            <span className="text-[10px] text-amber-700">
+                                                                                Lengkapi kredensial .env &amp; selesaikan OAuth toko terlebih dahulu.
+                                                                            </span>
+                                                                        ) : (store.is_auth_expiring_soon && (
+                                                                            <span className="text-[10px] text-amber-700">
+                                                                                Peringatan: izin API segera kedaluwarsa.
+                                                                            </span>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
                                                         </td>
                                                         <td className="px-4 py-3 text-xs">
                                                             <div className="flex flex-col gap-1">
@@ -626,27 +684,42 @@ export default function UsersStoresIndex({ users, stores, roles, observability }
                                                         </td>
                                                         <td className="px-4 py-3 text-right">
                                                             <div className="flex flex-wrap justify-end gap-1.5">
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() =>
-                                                                        router.post(`/pengaturan/toko/${store.id}/reauthorize`, {}, { preserveScroll: true })
-                                                                    }
-                                                                >
-                                                                    Re-Authorize
-                                                                </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    disabled={store.sync_mode === 'manual_only'}
-                                                                    onClick={() =>
-                                                                        router.post(`/pengaturan/toko/${store.id}/manual-sync`, {}, { preserveScroll: true })
-                                                                    }
-                                                                >
-                                                                    Sync Manual
-                                                                </Button>
+                                                                {(store.sync_mode === 'hybrid_fallback' || store.sync_mode === 'api_active') && (
+                                                                    <>
+                                                                        {(store.platform === 'shopee' || store.platform === 'tiktok' || store.platform === 'tiktok_shop') && (
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="outline"
+                                                                                size="sm"
+                                                                                asChild
+                                                                            >
+                                                                                <a href={`/pengaturan/toko/${store.id}/oauth/authorize`}>
+                                                                                    Otorisasi OAuth
+                                                                                </a>
+                                                                            </Button>
+                                                                        )}
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() =>
+                                                                                router.post(`/pengaturan/toko/${store.id}/reauthorize`, {}, { preserveScroll: true })
+                                                                            }
+                                                                        >
+                                                                            Re-Authorize (Lokal)
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() =>
+                                                                                router.post(`/pengaturan/toko/${store.id}/manual-sync`, {}, { preserveScroll: true })
+                                                                            }
+                                                                        >
+                                                                            Sync Manual
+                                                                        </Button>
+                                                                    </>
+                                                                )}
                                                                 <Button
                                                                     type="button"
                                                                     variant="outline"

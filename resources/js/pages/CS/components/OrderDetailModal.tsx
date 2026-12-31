@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 
 import { formatDateWIB, formatRupiah } from '@/utils/format';
+import { getOrderStatusLabel } from '../utils/orderStatusLabels';
 import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
@@ -26,6 +27,11 @@ export interface OrderDetailData {
     id: number;
     no_pesanan: string;
     store_name: string;
+    store_sync_mode?: string;
+    store_last_synced_at?: string | null;
+    label_locked?: boolean;
+    label_print_count?: number;
+    label_last_printed_at?: string | null;
     platform: string;
     tanggal: string;
     cs_name: string;
@@ -82,27 +88,18 @@ interface OrderDetailModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     isAdmin: boolean;
+    isSingleStoreFiltered?: boolean;
     onUpdated?: () => void;
 }
 
 const formatPercent = (val: number) => `${val.toFixed(1).replace('.', ',')}%`;
-
-const statusLabels: Record<string, string> = {
-    sedang_diproses: 'Sedang Diproses',
-    sedang_dikirim: 'Sedang Dikirim',
-    pesanan_selesai: 'Pesanan Selesai',
-    retur: 'Retur',
-    dibatalkan: 'Dibatalkan',
-    menunggu_packing: 'Menunggu Packing',
-    proses_packing: 'Proses Packing',
-    diterima_kurir: 'Diterima Kurir',
-};
 
 export function OrderDetailModal({
     orderId,
     open,
     onOpenChange,
     isAdmin,
+    isSingleStoreFiltered = false,
     onUpdated,
 }: OrderDetailModalProps) {
     const [loading, setLoading] = useState(false);
@@ -122,6 +119,7 @@ export function OrderDetailModal({
 
     const [reviewNotes, setReviewNotes] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [reprintConfirmOpen, setReprintConfirmOpen] = useState(false);
 
     useEffect(() => {
         if (!open || !orderId) return;
@@ -214,6 +212,7 @@ export function OrderDetailModal({
     const marginBeforeAds = order && order.total_jual > 0 ? (profitBeforeAds / order.total_jual) * 100 : 0;
 
     return (
+        <>
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
                 {loading && <div className="py-10 text-center text-sm text-muted-foreground">Memuat rincian order...</div>}
@@ -227,11 +226,24 @@ export function OrderDetailModal({
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {order.store_name} · {order.platform} · {formatDateWIB(order.tanggal)} · CS {order.cs_name} · Penerima {order.nama_penerima}
                                     {order.no_resi ? ` · ${order.courier_name} ${order.no_resi}` : ''}
+                                    {order.store_last_synced_at ? ` · Sync ${formatDateWIB(order.store_last_synced_at)}` : ''}
                                 </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge variant="secondary">{statusLabels[order.status_pesanan] ?? order.status_pesanan}</Badge>
-                                <Badge variant="outline">Gudang: {statusLabels[order.status_gudang] ?? order.status_gudang}</Badge>
+                                {order.store_sync_mode && (
+                                    <Badge variant="outline">
+                                        {order.store_sync_mode === 'api_active'
+                                            ? 'API'
+                                            : order.store_sync_mode === 'hybrid_fallback'
+                                              ? 'Hybrid'
+                                              : 'Manual'}
+                                    </Badge>
+                                )}
+                                <Badge variant="secondary">{getOrderStatusLabel(order.status_pesanan)}</Badge>
+                                <Badge variant="outline">Gudang: {getOrderStatusLabel(order.status_gudang)}</Badge>
+                                {order.label_locked && (
+                                    <Badge variant="destructive">Label Terkunci (Batal)</Badge>
+                                )}
                                 {order.warning_type === 'negative_profit' && (
                                     <Badge variant="destructive">Laba negatif</Badge>
                                 )}
@@ -382,7 +394,7 @@ export function OrderDetailModal({
                                                 <span className="text-muted-foreground">{log.created_at}</span>
                                                 <span className="text-right">
                                                     {log.track === 'warehouse' ? 'Gudang: ' : 'Pesanan: '}
-                                                    {statusLabels[log.new_status] ?? log.new_status} ({log.user_name})
+                                                    {getOrderStatusLabel(log.new_status)} ({log.user_name})
                                                 </span>
                                             </div>
                                         ))}
@@ -394,13 +406,26 @@ export function OrderDetailModal({
                         {/* Form Ubah Status Inline */}
                         {showStatusForm && (
                             <div className="space-y-3 rounded-md border bg-muted/20 p-4">
-                                <h4 className="text-sm font-semibold">Ubah Status Pesanan</h4>
+                                <h4 className="text-sm font-semibold">
+                                    Ubah Status Pesanan
+                                    {order.store_sync_mode === 'hybrid_fallback' && (
+                                        <span className="ml-2 text-xs font-normal text-amber-700">
+                                            (Mode Hybrid Fallback — perubahan manual dicatat ke audit log)
+                                        </span>
+                                    )}
+                                    {order.store_sync_mode === 'api_active' && isAdmin && (
+                                        <span className="ml-2 text-xs font-normal text-red-700">
+                                            (Override Admin API Aktif — alasan wajib diisi)
+                                        </span>
+                                    )}
+                                </h4>
                                 <div className="grid gap-3 md:grid-cols-2">
                                     <div>
                                         <Label>Status Baru</Label>
                                         <Select value={newStatus} onValueChange={setNewStatus}>
                                             <SelectTrigger><SelectValue /></SelectTrigger>
                                             <SelectContent>
+                                                <SelectItem value="perlu_diproses">Perlu Diproses</SelectItem>
                                                 <SelectItem value="sedang_diproses">Sedang Diproses</SelectItem>
                                                 <SelectItem value="pesanan_selesai">Pesanan Selesai</SelectItem>
                                                 <SelectItem value="dibatalkan">Dibatalkan</SelectItem>
@@ -408,12 +433,25 @@ export function OrderDetailModal({
                                         </Select>
                                     </div>
                                     <div>
-                                        <Label>Alasan (opsional)</Label>
+                                        <Label>
+                                            {order.store_sync_mode === 'api_active' && isAdmin
+                                                ? 'Alasan Override (wajib)'
+                                                : 'Alasan (opsional)'}
+                                        </Label>
                                         <Input value={statusReason} onChange={(e) => setStatusReason(e.target.value)} placeholder="Catatan perubahan status" />
                                     </div>
                                 </div>
                                 <div className="flex gap-2">
-                                    <Button size="sm" onClick={handleUpdateStatus} disabled={submitting}>Simpan Status</Button>
+                                    <Button
+                                        size="sm"
+                                        onClick={handleUpdateStatus}
+                                        disabled={
+                                            submitting ||
+                                            (order.store_sync_mode === 'api_active' && isAdmin && !statusReason.trim())
+                                        }
+                                    >
+                                        Simpan Status
+                                    </Button>
                                     <Button size="sm" variant="ghost" onClick={() => setShowStatusForm(false)}>Batal</Button>
                                 </div>
                             </div>
@@ -468,9 +506,17 @@ export function OrderDetailModal({
                                     </>
                                 ) : (
                                     <>
-                                        <Button onClick={() => { setShowStatusForm(!showStatusForm); setShowReturnForm(false); }}>
-                                            Ubah status
-                                        </Button>
+                                        {order.store_sync_mode === 'api_active' && !isAdmin ? (
+                                            <Button disabled title="Status mengikuti sinkronisasi API/webhook">
+                                                Status mengikuti API
+                                            </Button>
+                                        ) : (
+                                            <Button onClick={() => { setShowStatusForm(!showStatusForm); setShowReturnForm(false); }}>
+                                                {order.store_sync_mode === 'api_active' && isAdmin
+                                                    ? 'Override status (Admin)'
+                                                    : 'Ubah status'}
+                                            </Button>
+                                        )}
                                         <Button variant="outline" onClick={() => { setShowReturnForm(!showReturnForm); setShowStatusForm(false); }}>
                                             Tandai retur
                                         </Button>
@@ -481,6 +527,43 @@ export function OrderDetailModal({
                                         )}
                                     </>
                                 )}
+                                {order && !order.label_locked && order.status_pesanan !== 'dibatalkan' && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={!isSingleStoreFiltered}
+                                        title={
+                                            isSingleStoreFiltered
+                                                ? 'Cetak resi satuan'
+                                                : 'Filter per toko terlebih dahulu untuk mencetak resi'
+                                        }
+                                        onClick={() => {
+                                            if ((order.label_print_count ?? 0) > 0) {
+                                                setReprintConfirmOpen(true);
+                                                return;
+                                            }
+                                            window.open(`/penjualan/orders/${order.id}/label-pdf`, '_blank', 'noopener');
+                                            setTimeout(() => onUpdated?.(), 1200);
+                                        }}
+                                    >
+                                        Cetak Resi
+                                    </Button>
+                                )}
+                                {order && (
+                                    <Badge
+                                        variant={(order.label_print_count ?? 0) > 0 ? 'secondary' : 'outline'}
+                                        className="text-xs"
+                                        title={
+                                            order.label_last_printed_at
+                                                ? `Terakhir dicetak: ${new Date(order.label_last_printed_at).toLocaleString('id-ID')}`
+                                                : undefined
+                                        }
+                                    >
+                                        {(order.label_print_count ?? 0) > 0
+                                            ? `Sudah Dicetak (${order.label_print_count}x)`
+                                            : 'Belum Dicetak'}
+                                    </Badge>
+                                )}
                             </div>
                             <Button variant="ghost" onClick={() => onOpenChange(false)}>Tutup</Button>
                         </div>
@@ -488,5 +571,47 @@ export function OrderDetailModal({
                 )}
             </DialogContent>
         </Dialog>
+
+        {order && (
+            <Dialog open={reprintConfirmOpen} onOpenChange={setReprintConfirmOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Konfirmasi Cetak Ulang Resi</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2 rounded-md border p-3 text-sm">
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">No. Pesanan</span>
+                            <span className="font-mono font-medium">{order.no_pesanan}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Jumlah Cetakan</span>
+                            <Badge variant="secondary">Sudah Dicetak ({order.label_print_count ?? 0}x)</Badge>
+                        </div>
+                        {order.label_last_printed_at && (
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Terakhir Dicetak</span>
+                                <span>{new Date(order.label_last_printed_at).toLocaleString('id-ID')}</span>
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setReprintConfirmOpen(false)}>
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                setReprintConfirmOpen(false);
+                                window.open(`/penjualan/orders/${order.id}/label-pdf`, '_blank', 'noopener');
+                                setTimeout(() => onUpdated?.(), 1200);
+                            }}
+                        >
+                            Lanjutkan Cetak Ulang
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        )}
+        </>
     );
 }

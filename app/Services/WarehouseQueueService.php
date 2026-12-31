@@ -216,9 +216,16 @@ class WarehouseQueueService
         return DB::transaction(function () use ($order, $trimmed, $userId) {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()
+                ->with('store')
                 ->whereKey($order->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($lockedOrder->store?->sync_mode === 'api_active') {
+                throw ValidationException::withMessages([
+                    'no_resi' => 'Toko ini menggunakan mode API Aktif. Pembaruan nomor resi manual dinonaktifkan.',
+                ]);
+            }
 
             if ($lockedOrder->status_pesanan === 'dibatalkan') {
                 throw ValidationException::withMessages([
@@ -295,9 +302,16 @@ class WarehouseQueueService
         return DB::transaction(function () use ($order, $cleanTracking, $userId) {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()
+                ->with('store')
                 ->whereKey($order->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($lockedOrder->store?->sync_mode === 'api_active') {
+                throw ValidationException::withMessages([
+                    'no_resi' => 'Toko ini menggunakan mode API Aktif. Pembaruan nomor resi manual dinonaktifkan.',
+                ]);
+            }
 
             $duplicate = Order::query()
                 ->where('no_resi', $cleanTracking)
@@ -334,9 +348,15 @@ class WarehouseQueueService
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()
                 ->whereKey($order->id)
-                ->with('items')
+                ->with(['items', 'store'])
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if (in_array($lockedOrder->store?->sync_mode, ['api_active', 'hybrid_fallback'], true)) {
+                throw ValidationException::withMessages([
+                    'status_gudang' => 'Pada mode API Aktif / Hybrid Fallback, status gudang manual hanya mendukung Menunggu Packing dan Proses Packing.',
+                ]);
+            }
 
             if ($lockedOrder->status_pesanan === 'dibatalkan') {
                 throw ValidationException::withMessages([

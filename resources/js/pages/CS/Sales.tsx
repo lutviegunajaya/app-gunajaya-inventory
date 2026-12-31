@@ -25,6 +25,7 @@ import { Head, router } from '@inertiajs/react';
 import { Search, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { OrderDetailModal } from './components/OrderDetailModal';
+import { getOrderStatusLabel } from './utils/orderStatusLabels';
 
 interface SaleRow {
     id: number;
@@ -32,6 +33,12 @@ interface SaleRow {
     store_id: number;
     store_name: string;
     store_sync_mode?: string;
+    store_allow_api_arrange_shipment?: boolean;
+    store_allow_api_bulk_arrange_shipment?: boolean;
+    store_last_synced_at?: string | null;
+    label_locked?: boolean;
+    label_print_count?: number;
+    label_last_printed_at?: string | null;
     platform: string;
     cs_id: number;
     cs_name: string;
@@ -67,9 +74,10 @@ interface SalesProps {
         monitor_count: number;
     };
     tabCounts: Record<string, number>;
-    stores: Array<{ id: number; name: string; platform: string }>;
+    stores: Array<{ id: number; name: string; platform: string; sync_mode?: string; last_synced_at?: string | null }>;
     couriers: Array<{ id: number; official_name: string }>;
     isAdmin: boolean;
+    activePrintSetting?: { id: number; name: string; paper_size: string; printer_type: string } | null;
     filters: {
         store_id: string;
         date_from: string;
@@ -81,17 +89,6 @@ interface SalesProps {
     };
 }
 
-const statusLabels: Record<string, string> = {
-    sedang_diproses: 'Sedang Diproses',
-    sedang_dikirim: 'Sedang Dikirim',
-    pesanan_selesai: 'Pesanan Selesai',
-    retur: 'Retur',
-    dibatalkan: 'Dibatalkan',
-    menunggu_packing: 'Menunggu Packing',
-    proses_packing: 'Proses Packing',
-    diterima_kurir: 'Diterima Kurir',
-};
-
 export default function Sales({
     orders,
     summary,
@@ -99,6 +96,7 @@ export default function Sales({
     stores,
     couriers,
     isAdmin,
+    activePrintSetting,
     filters,
 }: SalesProps) {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -107,6 +105,21 @@ export default function Sales({
     const [search, setSearch] = useState(filters.search);
     const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
     const [detailOpen, setDetailOpen] = useState(false);
+    const [bulkPrintOpen, setBulkPrintOpen] = useState(false);
+    const [thermalMode, setThermalMode] = useState<boolean>(() => {
+        if (typeof window === 'undefined') return true;
+        const saved = window.localStorage.getItem('sales_bulk_print_thermal_mode');
+        return saved === null ? true : saved === 'true';
+    });
+    const [paperSize, setPaperSize] = useState<string>(() => {
+        if (typeof window === 'undefined') return '80mm';
+        return window.localStorage.getItem('sales_bulk_print_paper_size') || activePrintSetting?.paper_size || '80mm';
+    });
+    const [isPrinting, setIsPrinting] = useState(false);
+    const [printError, setPrintError] = useState<string | null>(null);
+    const [reprintConfirmOpen, setReprintConfirmOpen] = useState(false);
+    const [reprintOrders, setReprintOrders] = useState<Array<{ id: number; no_pesanan: string; label_print_count: number }>>([]);
+    const [singleReprintRow, setSingleReprintRow] = useState<SaleRow | null>(null);
 
     const applyFilter = (patch: Partial<typeof filters>) => {
         router.get(
@@ -116,8 +129,16 @@ export default function Sales({
         );
     };
 
+    const pageIds = orders.data.map((o) => o.id);
+    const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+    const somePageSelected = pageIds.some((id) => selectedIds.includes(id)) && !allPageSelected;
+
     const toggleSelectAll = (checked: boolean) => {
-        setSelectedIds(checked ? orders.data.map((o) => o.id) : []);
+        if (checked) {
+            setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+        } else {
+            setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+        }
     };
 
     const toggleSelectOne = (id: number, checked: boolean) => {
@@ -126,8 +147,164 @@ export default function Sales({
         );
     };
 
+    const selectedOrders = orders.data.filter((o) => selectedIds.includes(o.id));
+    const selectedBreakdown = {
+        manual: selectedOrders.filter((o) => !o.store_sync_mode || o.store_sync_mode === 'manual_only').length,
+        hybrid: selectedOrders.filter((o) => o.store_sync_mode === 'hybrid_fallback').length,
+        hybridFallbackPerluDiproses: selectedOrders.filter(
+            (o) => o.store_sync_mode === 'hybrid_fallback' && o.status_pesanan === 'perlu_diproses'
+        ).length,
+        apiActive: selectedOrders.filter((o) => o.store_sync_mode === 'api_active').length,
+        labelLocked: selectedOrders.filter((o) => Boolean(o.label_locked)).length,
+    };
+    const uniqueSelectedStoreIds = Array.from(new Set(selectedOrders.map((o) => o.store_id)));
+    const uniqueSelectedCouriers = Array.from(new Set(selectedOrders.map((o) => o.courier_name)));
+    const isSedangDiprosesTab = filters.tab === 'sedang_diproses';
+    const canBulkPrintResi =
+        isSedangDiprosesTab &&
+        selectedOrders.length > 0 &&
+        uniqueSelectedStoreIds.length === 1 &&
+        uniqueSelectedCouriers.length === 1;
+
+    const bulkPrintGuardReason = !isSedangDiprosesTab
+        ? 'Bulk Print Resi hanya aktif di tab Sedang Diproses'
+        : selectedOrders.length === 0
+          ? 'Pilih minimal 1 order'
+          : uniqueSelectedStoreIds.length > 1
+            ? 'Pilih order dari 1 toko yang sama'
+            : uniqueSelectedCouriers.length > 1
+              ? 'Pilih order dengan 1 ekspedisi yang sama'
+              : null;
+
+    const handleThermalModeChange = (checked: boolean) => {
+        setThermalMode(checked);
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem('sales_bulk_print_thermal_mode', String(checked));
+        }
+    };
+
+    const handlePaperSizeChange = (value: string) => {
+        setPaperSize(value);
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem('sales_bulk_print_paper_size', value);
+        }
+    };
+
+    const executeBulkPrint = async (orderIdsToPrint: number[], allowReprint = false) => {
+        if (orderIdsToPrint.length === 0) return;
+        setIsPrinting(true);
+        setPrintError(null);
+
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+            const res = await fetch('/penjualan/batch-label-pdf', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    order_ids: orderIdsToPrint,
+                    paper_size: paperSize,
+                    thermal_mode: thermalMode,
+                    allow_reprint: allowReprint,
+                }),
+            });
+
+            if (res.status === 409) {
+                const data = await res.json();
+                if (data.requires_reprint_confirmation) {
+                    setReprintOrders(data.reprint_orders ?? []);
+                    setReprintConfirmOpen(true);
+                    return;
+                }
+            }
+
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                setPrintError(data.message || 'Gagal mengunduh batch label PDF.');
+                return;
+            }
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `batch-labels-${paperSize}-${new Date().toISOString().slice(0, 10)}.zip`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+
+            setReprintConfirmOpen(false);
+            setBulkPrintOpen(false);
+            router.reload({ only: ['orders'] });
+        } catch {
+            setPrintError('Terjadi kesalahan jaringan saat mengunduh label.');
+        } finally {
+            setIsPrinting(false);
+        }
+    };
+
+    const isSingleStoreFiltered = Boolean(filters.store_id && filters.store_id !== 'all');
+
+    const triggerSinglePrintDownload = (row: SaleRow) => {
+        window.open(`/penjualan/orders/${row.id}/label-pdf`, '_blank', 'noopener');
+        setTimeout(() => router.reload({ only: ['orders'] }), 1200);
+    };
+
+    const handleSinglePrint = (row: SaleRow) => {
+        if (!isSingleStoreFiltered || row.label_locked || row.status_pesanan === 'dibatalkan') return;
+        const count = row.label_print_count ?? 0;
+        if (count > 0) {
+            setSingleReprintRow(row);
+            return;
+        }
+        triggerSinglePrintDownload(row);
+    };
+
+    const hasSelectedApiActive = selectedBreakdown.apiActive > 0;
+    const bulkStatusBlocked = !isAdmin && hasSelectedApiActive;
+    const selectedStoreIds = Array.from(new Set(selectedOrders.map((o) => o.store_id)));
+    const canBulkArrangeShipment =
+        selectedStoreIds.length === 1 &&
+        selectedOrders.length > 0 &&
+        selectedOrders.every(
+            (o) =>
+                (o.store_sync_mode === 'hybrid_fallback' || o.store_sync_mode === 'api_active') &&
+                Boolean(o.store_allow_api_arrange_shipment) &&
+                Boolean(o.store_allow_api_bulk_arrange_shipment) &&
+                !o.label_locked &&
+                o.status_pesanan !== 'dibatalkan'
+        );
+
+    const handleBulkArrangeShipment = async () => {
+        if (!canBulkArrangeShipment) return;
+        const csrfToken =
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+        try {
+            const response = await fetch('/penjualan/orders/bulk-arrange-shipment', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ order_ids: selectedIds }),
+            });
+            const data = await response.json().catch(() => null);
+            alert(
+                data?.message ??
+                    'Konektor Bulk Atur Pengiriman (API) masih 501 not_implemented / belum aktif.'
+            );
+        } catch {
+            alert('Gagal menghubungi endpoint Bulk Atur Pengiriman (API).');
+        }
+    };
+
     const handleBulkComplete = () => {
-        if (selectedIds.length === 0) return;
+        if (selectedIds.length === 0 || bulkStatusBlocked) return;
         router.post(
             '/penjualan/ubah-status-massal-pilihan',
             { order_ids: selectedIds, status: 'pesanan_selesai' },
@@ -140,6 +317,7 @@ export default function Sales({
 
     const tabs = [
         { key: 'all', label: `Semua ${tabCounts.all ?? 0}` },
+        { key: 'perlu_diproses', label: `Perlu Diproses ${tabCounts.perlu_diproses ?? 0}` },
         { key: 'sedang_diproses', label: `Sedang Diproses ${tabCounts.sedang_diproses ?? 0}` },
         { key: 'sedang_dikirim', label: `Sedang Dikirim ${tabCounts.sedang_dikirim ?? 0}` },
         { key: 'pesanan_selesai', label: `Pesanan Selesai ${tabCounts.pesanan_selesai ?? 0}` },
@@ -171,20 +349,55 @@ export default function Sales({
                             Unggah CSV status
                         </Button>
                         <Button
-                            disabled={selectedIds.length === 0}
+                            disabled={selectedIds.length === 0 || bulkStatusBlocked}
+                            title={bulkStatusBlocked ? 'Order mode API Aktif mengikuti status dari API/webhook' : undefined}
                             onClick={handleBulkComplete}
                         >
-                            Ubah status ({selectedIds.length} dipilih)
+                            {bulkStatusBlocked
+                                ? 'Status mengikuti API'
+                                : `Ubah status (${selectedIds.length} dipilih)`}
                         </Button>
                         {selectedIds.length > 0 && (
-                            <Button
-                                type="button"
-                                variant="destructive"
-                                onClick={() => setDeleteDialogOpen(true)}
-                            >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Hapus Terpilih ({selectedIds.length})
-                            </Button>
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={!canBulkPrintResi}
+                                    title={bulkPrintGuardReason ?? 'Buka preview Bulk Print Resi'}
+                                    onClick={() => {
+                                        setPrintError(null);
+                                        setBulkPrintOpen(true);
+                                    }}
+                                >
+                                    Bulk Print Resi ({selectedIds.length})
+                                </Button>
+                                {bulkPrintGuardReason && (
+                                    <span className="text-xs text-amber-600">{bulkPrintGuardReason}</span>
+                                )}
+                                {canBulkArrangeShipment && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleBulkArrangeShipment}
+                                        title="Kerangka Bulk Atur Pengiriman (API) - konektor live masih 501 not_implemented"
+                                    >
+                                        Bulk Atur Pengiriman (API · 501)
+                                    </Button>
+                                )}
+                                <span className="text-xs text-muted-foreground">
+                                    {activePrintSetting
+                                        ? `Printer: ${activePrintSetting.name} (${activePrintSetting.paper_size})`
+                                        : 'Ukuran label mengikuti PDF bawaan Shopee/TikTok'}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    onClick={() => setDeleteDialogOpen(true)}
+                                >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Hapus Terpilih ({selectedIds.length})
+                                </Button>
+                            </>
                         )}
                     </div>
                 </div>
@@ -323,6 +536,39 @@ export default function Sales({
                     ))}
                 </div>
 
+                {/* Mixed-Store Selection Breakdown */}
+                {selectedIds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                        <span className="font-medium text-foreground">
+                            Rincian {selectedIds.length} order terpilih:
+                        </span>
+                        {selectedBreakdown.manual > 0 && (
+                            <Badge variant="outline" className="bg-background">
+                                Manual: {selectedBreakdown.manual} (bisa diproses)
+                            </Badge>
+                        )}
+                        {selectedBreakdown.hybrid > 0 && (
+                            <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">
+                                Hybrid: {selectedBreakdown.hybrid}
+                                {selectedBreakdown.hybridFallbackPerluDiproses > 0
+                                    ? ` (${selectedBreakdown.hybridFallbackPerluDiproses} fallback perlu_diproses → sedang_diproses)`
+                                    : ' (bisa diproses manual)'}
+                            </Badge>
+                        )}
+                        {selectedBreakdown.apiActive > 0 && (
+                            <Badge variant="outline" className="border-red-300 bg-red-50 text-red-800">
+                                API Aktif: {selectedBreakdown.apiActive}{' '}
+                                {isAdmin ? '(Admin Override)' : '(Terkunci API)'}
+                            </Badge>
+                        )}
+                        {selectedBreakdown.labelLocked > 0 && (
+                            <Badge variant="destructive">
+                                Label Terkunci (Batal): {selectedBreakdown.labelLocked}
+                            </Badge>
+                        )}
+                    </div>
+                )}
+
                 {/* Table */}
                 {orders.data.length === 0 ? (
                     <EmptyState
@@ -336,8 +582,9 @@ export default function Sales({
                                 <tr>
                                     <th className="w-10 px-3 py-2.5">
                                         <Checkbox
-                                            checked={selectedIds.length === orders.data.length && orders.data.length > 0}
+                                            checked={allPageSelected ? true : somePageSelected ? 'indeterminate' : false}
                                             onCheckedChange={(c) => toggleSelectAll(Boolean(c))}
+                                            aria-label="Pilih semua baris di halaman ini"
                                         />
                                     </th>
                                     <th className="px-3 py-2.5">No. pesanan</th>
@@ -385,6 +632,11 @@ export default function Sales({
                                                     </Badge>
                                                 )}
                                             </div>
+                                            {row.store_last_synced_at && (
+                                                <div className="mt-0.5 text-[10px] text-muted-foreground">
+                                                    Sync: {formatDateWIB(row.store_last_synced_at)}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-3 py-2.5 text-xs text-muted-foreground">
                                             {formatDateWIB(row.tanggal)} · {row.age_days}h
@@ -393,12 +645,50 @@ export default function Sales({
                                         <td className="px-3 py-2.5 text-xs">
                                             <div>{row.courier_name}</div>
                                             <div className="font-mono text-[11px] text-muted-foreground">
-                                                {row.no_resi ? row.no_resi : 'Resi belum terbit'}
+                                                {row.no_resi ? row.no_resi : 'Menunggu resi / proses di Seller Centre'}
+                                            </div>
+                                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                                {(row.label_print_count ?? 0) > 0 ? (
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className="text-[10px]"
+                                                        title={
+                                                            row.label_last_printed_at
+                                                                ? `Terakhir dicetak: ${new Date(row.label_last_printed_at).toLocaleString('id-ID')}`
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        Sudah Dicetak ({row.label_print_count}x)
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                                                        Belum Dicetak
+                                                    </Badge>
+                                                )}
+                                                {!row.label_locked && row.status_pesanan !== 'dibatalkan' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={!isSingleStoreFiltered}
+                                                        title={
+                                                            isSingleStoreFiltered
+                                                                ? 'Cetak resi satuan'
+                                                                : 'Filter per toko terlebih dahulu untuk mencetak resi'
+                                                        }
+                                                        onClick={() => handleSinglePrint(row)}
+                                                        className={
+                                                            isSingleStoreFiltered
+                                                                ? 'text-[11px] font-medium text-blue-600 hover:underline'
+                                                                : 'cursor-not-allowed text-[11px] text-muted-foreground/60'
+                                                        }
+                                                    >
+                                                        Cetak Resi
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-3 py-2.5">
                                             <Badge variant="outline" className="text-xs">
-                                                {statusLabels[row.status_gudang] ?? row.status_gudang}
+                                                {getOrderStatusLabel(row.status_gudang)}
                                             </Badge>
                                         </td>
                                         <td className="px-3 py-2.5">
@@ -412,11 +702,50 @@ export default function Sales({
                                                               : 'secondary'
                                                     }
                                                 >
-                                                    {statusLabels[row.status_pesanan] ?? row.status_pesanan}
+                                                    {getOrderStatusLabel(row.status_pesanan)}
                                                 </Badge>
                                                 {row.is_monitor && (
                                                     <Badge className="bg-amber-100 text-amber-800">Dipantau</Badge>
                                                 )}
+                                                {row.label_locked && (
+                                                    <Badge variant="destructive" className="text-[10px]">
+                                                        Label Terkunci (Batal)
+                                                    </Badge>
+                                                )}
+                                                {(row.store_sync_mode === 'hybrid_fallback' ||
+                                                    row.store_sync_mode === 'api_active') &&
+                                                    (row.store_allow_api_arrange_shipment ? (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-6 px-2 text-[11px]"
+                                                            onClick={async (e) => {
+                                                                e.stopPropagation();
+                                                                const res = await fetch(
+                                                                    `/penjualan/orders/${row.id}/arrange-shipment`,
+                                                                    {
+                                                                        method: 'POST',
+                                                                        headers: {
+                                                                            'Content-Type': 'application/json',
+                                                                            'X-CSRF-TOKEN':
+                                                                                document
+                                                                                    .querySelector('meta[name="csrf-token"]')
+                                                                                    ?.getAttribute('content') ?? '',
+                                                                        },
+                                                                    }
+                                                                );
+                                                                const data = await res.json().catch(() => ({}));
+                                                                window.alert(data.message ?? 'Konektor Atur Pengiriman belum tersedia.');
+                                                            }}
+                                                        >
+                                                            Atur Pengiriman
+                                                        </Button>
+                                                    ) : (
+                                                        <span className="text-[11px] text-muted-foreground">
+                                                            Penerimaan awal &amp; atur kirim masih di Seller Centre
+                                                        </span>
+                                                    ))}
                                             </div>
                                         </td>
                                         <td className="px-3 py-2.5 text-right font-medium">{formatRupiah(row.total_jual)}</td>
@@ -452,6 +781,7 @@ export default function Sales({
                 open={detailOpen}
                 onOpenChange={setDetailOpen}
                 isAdmin={isAdmin}
+                isSingleStoreFiltered={isSingleStoreFiltered}
                 onUpdated={() => router.reload({ only: ['orders', 'summary', 'tabCounts'] })}
             />
 
@@ -493,6 +823,207 @@ export default function Sales({
                             }}
                         >
                             {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal Preview Bulk Print Resi */}
+            <Dialog open={bulkPrintOpen} onOpenChange={setBulkPrintOpen}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Preview Bulk Print Resi ({selectedOrders.length} order)</DialogTitle>
+                        <DialogDescription>
+                            Atur ukuran kertas dan mode termal sebelum mengunduh arsip ZIP label PDF.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex items-center gap-2 rounded-md border p-3">
+                                <Checkbox
+                                    id="thermal-mode-toggle"
+                                    checked={thermalMode}
+                                    onCheckedChange={(c) => handleThermalModeChange(Boolean(c))}
+                                />
+                                <label htmlFor="thermal-mode-toggle" className="cursor-pointer text-sm font-medium">
+                                    Mode Print Termal
+                                </label>
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium text-muted-foreground">Ukuran Kertas Resi</label>
+                                <Select value={paperSize} onValueChange={handlePaperSizeChange}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Pilih ukuran kertas" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="80mm">80mm / 8 cm (Thermal Continuous)</SelectItem>
+                                        <SelectItem value="100x150">100 x 150 mm (A6 Thermal)</SelectItem>
+                                        <SelectItem value="100x100">100 x 100 mm</SelectItem>
+                                        <SelectItem value="58mm">58mm (Thermal Mini)</SelectItem>
+                                        <SelectItem value="a4">A4 (4 Label per Halaman)</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        {selectedOrders.some((o) => !o.no_resi || o.label_locked) && (
+                            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
+                                Perhatian: Terdapat{' '}
+                                {selectedOrders.filter((o) => !o.no_resi).length} order tanpa no. resi dan{' '}
+                                {selectedOrders.filter((o) => o.label_locked).length} order dengan label terkunci (batal).
+                                Order yang terkunci akan dilewati oleh server.
+                            </div>
+                        )}
+
+                        {printError && (
+                            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+                                {printError}
+                            </div>
+                        )}
+
+                        <div className="max-h-60 overflow-y-auto rounded-md border">
+                            <table className="w-full text-xs">
+                                <thead className="bg-muted/50 text-left">
+                                    <tr>
+                                        <th className="px-3 py-2">No. Pesanan</th>
+                                        <th className="px-3 py-2">No. Resi</th>
+                                        <th className="px-3 py-2">Status Label</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y">
+                                    {selectedOrders.map((o) => (
+                                        <tr key={o.id}>
+                                            <td className="px-3 py-2 font-medium">{o.no_pesanan}</td>
+                                            <td className="px-3 py-2 font-mono">{o.no_resi || '-'}</td>
+                                            <td className="px-3 py-2">
+                                                <div className="flex flex-wrap gap-1">
+                                                    {o.label_locked && (
+                                                        <Badge variant="destructive" className="text-[10px]">
+                                                            Terkunci
+                                                        </Badge>
+                                                    )}
+                                                    {(o.label_print_count ?? 0) > 0 && (
+                                                        <Badge variant="secondary" className="text-[10px]">
+                                                            Sudah Dicetak ({o.label_print_count}x)
+                                                        </Badge>
+                                                    )}
+                                                    {!o.label_locked && (o.label_print_count ?? 0) === 0 && (
+                                                        <span className="text-muted-foreground">Siap Cetak</span>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setBulkPrintOpen(false)}>
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={isPrinting || selectedIds.length === 0}
+                            onClick={() => executeBulkPrint(selectedIds, false)}
+                        >
+                            {isPrinting ? 'Memproses...' : `Cetak ${selectedIds.length} Label`}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Dialog Konfirmasi Reprint */}
+            <Dialog open={reprintConfirmOpen} onOpenChange={setReprintConfirmOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Konfirmasi Cetak Ulang Resi</DialogTitle>
+                        <DialogDescription>
+                            {reprintOrders.length} order berikut sudah pernah dicetak sebelumnya:
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-40 overflow-y-auto rounded-md border p-2 text-xs">
+                        {reprintOrders.map((o) => (
+                            <div key={o.id} className="flex items-center justify-between py-1">
+                                <span className="font-mono font-medium">{o.no_pesanan}</span>
+                                <Badge variant="secondary">Sudah Dicetak ({o.label_print_count}x)</Badge>
+                            </div>
+                        ))}
+                    </div>
+                    <DialogFooter className="flex-col gap-2 sm:flex-row">
+                        <Button type="button" variant="outline" onClick={() => setReprintConfirmOpen(false)}>
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={isPrinting}
+                            onClick={() => {
+                                const reprintIdSet = new Set(reprintOrders.map((r) => r.id));
+                                const freshIds = selectedIds.filter((id) => !reprintIdSet.has(id));
+                                setReprintConfirmOpen(false);
+                                if (freshIds.length > 0) {
+                                    executeBulkPrint(freshIds, false);
+                                } else {
+                                    setPrintError('Semua order yang dipilih sudah pernah dicetak.');
+                                }
+                            }}
+                        >
+                            Kecualikan yang Sudah Dicetak
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={isPrinting}
+                            onClick={() => executeBulkPrint(selectedIds, true)}
+                        >
+                            {isPrinting ? 'Memproses...' : 'Lanjutkan Cetak Ulang'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Dialog Konfirmasi Cetak Ulang Satuan */}
+            <Dialog open={Boolean(singleReprintRow)} onOpenChange={(open) => !open && setSingleReprintRow(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Konfirmasi Cetak Ulang Resi</DialogTitle>
+                        <DialogDescription>
+                            Resi untuk pesanan ini sudah pernah dicetak sebelumnya.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {singleReprintRow && (
+                        <div className="space-y-2 rounded-md border p-3 text-sm">
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">No. Pesanan</span>
+                                <span className="font-mono font-medium">{singleReprintRow.no_pesanan}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Jumlah Cetakan</span>
+                                <Badge variant="secondary">Sudah Dicetak ({singleReprintRow.label_print_count ?? 0}x)</Badge>
+                            </div>
+                            {singleReprintRow.label_last_printed_at && (
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">Terakhir Dicetak</span>
+                                    <span>{new Date(singleReprintRow.label_last_printed_at).toLocaleString('id-ID')}</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setSingleReprintRow(null)}>
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                const target = singleReprintRow;
+                                setSingleReprintRow(null);
+                                if (target) {
+                                    triggerSinglePrintDownload(target);
+                                }
+                            }}
+                        >
+                            Lanjutkan Cetak Ulang
                         </Button>
                     </DialogFooter>
                 </DialogContent>

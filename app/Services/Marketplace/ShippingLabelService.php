@@ -11,6 +11,8 @@ use ZipArchive;
 
 class ShippingLabelService
 {
+    public const SUPPORTED_PAPER_SIZES = ['80mm', '100x150', '100x100', '58mm', 'a4'];
+
     public function __construct(
         private readonly ShopeeConnector $shopeeConnector,
         private readonly TikTokShopConnector $tiktokConnector,
@@ -24,6 +26,14 @@ class ShippingLabelService
      */
     public function ensureLabelPdf(Order $order): string
     {
+        if (
+            $order->label_locked
+            || $order->status_pesanan === 'dibatalkan'
+            || in_array(strtoupper((string) $order->marketplace_status), ['CANCELLED', 'IN_CANCEL'], true)
+        ) {
+            throw new RuntimeException("Order {$order->no_pesanan} dibatalkan di marketplace — label dikunci.");
+        }
+
         $order->loadMissing('store');
         $disk = Storage::disk('local');
         $path = $this->storagePath($order);
@@ -57,10 +67,17 @@ class ShippingLabelService
      * Build a temporary ZIP archive containing cached/downloaded label PDFs for batch printing.
      *
      * @param  Collection<int, Order>  $orders
-     * @return array{zip_path: string, count: int, errors: array<string, string>}
+     * @return array{zip_path: string, count: int, printed_order_ids: array<int, int>, paper_size: string, thermal_mode: bool, errors: array<string, string>}
      */
-    public function createBatchLabelZip(Collection $orders): array
-    {
+    public function createBatchLabelZip(
+        Collection $orders,
+        string $paperSize = '100x150',
+        bool $thermalMode = false
+    ): array {
+        $normalizedPaperSize = in_array($paperSize, self::SUPPORTED_PAPER_SIZES, true)
+            ? $paperSize
+            : '100x150';
+
         $disk = Storage::disk('local');
         $tempDir = storage_path('app/temp');
         if (! is_dir($tempDir)) {
@@ -74,6 +91,7 @@ class ShippingLabelService
         }
 
         $count = 0;
+        $printedOrderIds = [];
         $errors = [];
 
         foreach ($orders as $order) {
@@ -82,6 +100,7 @@ class ShippingLabelService
                 $fullPath = $disk->path($relativePath);
                 $entryName = preg_replace('/[^A-Za-z0-9\-_]/', '_', $order->no_pesanan) . '.pdf';
                 $zip->addFile($fullPath, $entryName);
+                $printedOrderIds[] = (int) $order->id;
                 $count++;
             } catch (\Throwable $e) {
                 $errors[$order->no_pesanan] = $e->getMessage();
@@ -93,6 +112,9 @@ class ShippingLabelService
         return [
             'zip_path' => $zipPath,
             'count' => $count,
+            'printed_order_ids' => $printedOrderIds,
+            'paper_size' => $normalizedPaperSize,
+            'thermal_mode' => $thermalMode,
             'errors' => $errors,
         ];
     }

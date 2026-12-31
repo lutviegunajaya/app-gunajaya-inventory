@@ -53,8 +53,8 @@ class Phase1MigrationTest extends TestCase
             'processed_at',
         ]));
 
-        // Rollback 3 migrasi Fase 1 Dual-Mode
-        Artisan::call('migrate:rollback', ['--step' => 3]);
+        // Rollback migrasi Fase 1 Dual-Mode (+ allow_api_arrange_shipment + allow_api_bulk_arrange_shipment + label_print_tracking)
+        Artisan::call('migrate:rollback', ['--step' => 7]);
 
         $this->assertFalse(Schema::hasTable('marketplace_webhook_logs'));
         $this->assertFalse(Schema::hasColumn('stores', 'sync_mode'));

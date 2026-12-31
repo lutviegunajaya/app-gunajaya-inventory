@@ -17,6 +17,8 @@ class Store extends Model
         'name',
         'platform',
         'sync_mode',
+        'allow_api_arrange_shipment',
+        'allow_api_bulk_arrange_shipment',
         'external_shop_id',
         'credentials_encrypted',
         'access_token_expires_at',
@@ -35,6 +37,8 @@ class Store extends Model
     {
         return [
             'is_active' => 'boolean',
+            'allow_api_arrange_shipment' => 'boolean',
+            'allow_api_bulk_arrange_shipment' => 'boolean',
             'credentials_encrypted' => 'encrypted:array',
             'access_token_expires_at' => 'datetime',
             'refresh_token_expires_at' => 'datetime',
@@ -86,5 +90,40 @@ class Store extends Model
     public function webhookLogs(): HasMany
     {
         return $this->hasMany(MarketplaceWebhookLog::class);
+    }
+
+    public function hasConfiguredPlatformCredentials(): bool
+    {
+        return match ($this->platform) {
+            'shopee' => ! empty(config('marketplace.shopee.partner_id'))
+                && ! empty(config('marketplace.shopee.partner_key')),
+            'tiktok', 'tiktok_shop' => ! empty(config('marketplace.tiktok.app_key'))
+                && ! empty(config('marketplace.tiktok.app_secret')),
+            default => false,
+        };
+    }
+
+    public function hasValidOauth(): bool
+    {
+        $credentials = $this->credentials_encrypted ?? [];
+        $hasAccessToken = ! empty($credentials['access_token'] ?? null);
+
+        if (! $hasAccessToken) {
+            return false;
+        }
+
+        if ($this->auth_expire_at !== null && $this->auth_expire_at->isPast()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function canEnableApiArrangeShipment(): bool
+    {
+        return in_array($this->platform, ['shopee', 'tiktok', 'tiktok_shop'], true)
+            && ($this->sync_mode ?? 'manual_only') !== 'manual_only'
+            && $this->hasConfiguredPlatformCredentials()
+            && $this->hasValidOauth();
     }
 }

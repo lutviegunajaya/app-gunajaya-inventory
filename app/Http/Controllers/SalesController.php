@@ -59,7 +59,7 @@ class SalesController extends Controller
         $groupBy = $request->input('group_by', 'none');
 
         $baseQuery = Order::query()
-            ->with(['store:id,name,platform,sync_mode', 'cs:id,name', 'courier:id,official_name', 'items.product:id,name,sku'])
+            ->with(['store:id,name,platform,sync_mode,allow_api_arrange_shipment,allow_api_bulk_arrange_shipment', 'cs:id,name', 'courier:id,official_name', 'items.product:id,name,sku'])
             ->when($storeId !== 'all' && $storeId !== '', fn ($q) => $q->where('store_id', (int) $storeId))
             ->when($dateFrom, fn ($q) => $q->whereDate('tanggal', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('tanggal', '<=', $dateTo))
@@ -92,6 +92,7 @@ class SalesController extends Controller
 
         $tabCounts = [
             'all' => (int) ($summaryRow->total_orders ?? 0),
+            'perlu_diproses' => (clone $baseQuery)->where('status_pesanan', 'perlu_diproses')->count(),
             'sedang_diproses' => (clone $baseQuery)->where('status_pesanan', 'sedang_diproses')->count(),
             'sedang_dikirim' => (clone $baseQuery)->where('status_pesanan', 'sedang_dikirim')->count(),
             'pesanan_selesai' => (clone $baseQuery)->where('status_pesanan', 'pesanan_selesai')->count(),
@@ -108,7 +109,7 @@ class SalesController extends Controller
             $listQuery->where('rts_flag', true);
         } elseif ($tab === 'arsip_evaluasi') {
             $listQuery->whereIn('marketplace_status', ['UNPAID', 'CANCELLED']);
-        } elseif ($tab !== 'all' && in_array($tab, ['sedang_diproses', 'sedang_dikirim', 'pesanan_selesai', 'retur', 'dibatalkan'], true)) {
+        } elseif ($tab !== 'all' && in_array($tab, ['perlu_diproses', 'sedang_diproses', 'sedang_dikirim', 'pesanan_selesai', 'retur', 'dibatalkan'], true)) {
             $listQuery->where('status_pesanan', $tab);
         }
 
@@ -129,6 +130,12 @@ class SalesController extends Controller
                     'store_id' => $order->store_id,
                     'store_name' => $order->store?->name ?? '-',
                     'store_sync_mode' => $order->store?->sync_mode ?? 'manual_only',
+                    'store_allow_api_arrange_shipment' => (bool) ($order->store?->allow_api_arrange_shipment ?? false),
+                    'store_allow_api_bulk_arrange_shipment' => (bool) ($order->store?->allow_api_bulk_arrange_shipment ?? false),
+                    'store_last_synced_at' => $order->store?->last_synced_at?->toIso8601String(),
+                    'label_locked' => (bool) ($order->status_pesanan === 'dibatalkan' || $order->marketplace_status === 'CANCELLED' || $order->label_locked),
+                    'label_print_count' => (int) ($order->label_print_count ?? 0),
+                    'label_last_printed_at' => $order->label_last_printed_at?->toIso8601String(),
                     'platform' => $order->store?->platform ?? 'other',
                     'cs_id' => $order->cs_id,
                     'cs_name' => $order->cs?->name ?? '-',
@@ -153,7 +160,7 @@ class SalesController extends Controller
             })
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'platform', 'sync_mode']);
+            ->get(['id', 'name', 'platform', 'sync_mode', 'allow_api_arrange_shipment', 'allow_api_bulk_arrange_shipment', 'last_synced_at']);
 
         $couriers = Courier::where('is_active', true)
             ->orderBy('official_name')
@@ -172,6 +179,9 @@ class SalesController extends Controller
             'stores' => $stores,
             'couriers' => $couriers,
             'isAdmin' => $isAdmin,
+            'activePrintSetting' => \App\Models\PrintSetting::query()
+                ->where('is_active', true)
+                ->first(['id', 'name', 'paper_size', 'printer_type']),
             'filters' => [
                 'store_id' => $storeId,
                 'date_from' => $dateFrom,
@@ -189,7 +199,7 @@ class SalesController extends Controller
         Gate::authorize('view', $order);
 
         $order->load([
-            'store:id,name,platform',
+            'store:id,name,platform,sync_mode,allow_api_arrange_shipment,allow_api_bulk_arrange_shipment,last_synced_at',
             'cs:id,name',
             'courier:id,official_name',
             'items.product:id,name,sku,location_id',
@@ -230,6 +240,11 @@ class SalesController extends Controller
                 'id' => $order->id,
                 'no_pesanan' => $order->no_pesanan,
                 'store_name' => $order->store?->name ?? '-',
+                'store_sync_mode' => $order->store?->sync_mode ?? 'manual_only',
+                'store_last_synced_at' => $order->store?->last_synced_at?->toIso8601String(),
+                'label_locked' => (bool) ($order->status_pesanan === 'dibatalkan' || $order->marketplace_status === 'CANCELLED' || $order->label_locked),
+                'label_print_count' => (int) ($order->label_print_count ?? 0),
+                'label_last_printed_at' => $order->label_last_printed_at?->toIso8601String(),
                 'platform' => $order->store?->platform ?? 'other',
                 'tanggal' => $order->tanggal?->toDateString(),
                 'cs_name' => $order->cs?->name ?? '-',
@@ -406,5 +421,321 @@ class SalesController extends Controller
         );
 
         return back()->with('success', "{$deletedCount} order berhasil dihapus.");
+    }
+
+    public function downloadLabel(
+        Request $request,
+        Order $order,
+        \App\Services\Marketplace\ShippingLabelService $shippingLabelService
+    ): \Symfony\Component\HttpFoundation\BinaryFileResponse|\Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse {
+        $user = $request->user();
+        if ($user->role === 'cs') {
+            $allowedStoreIds = $user->accessibleStoreIds();
+            if (! in_array((int) $order->store_id, $allowedStoreIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke toko untuk pesanan ini.');
+            }
+        }
+
+        if (
+            $order->label_locked
+            || $order->status_pesanan === 'dibatalkan'
+            || in_array(strtoupper((string) $order->marketplace_status), ['CANCELLED', 'IN_CANCEL'], true)
+        ) {
+            $message = "Order {$order->no_pesanan} dibatalkan di marketplace — label dikunci.";
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : back()->with('error', $message);
+        }
+
+        try {
+            $relativePath = $shippingLabelService->ensureLabelPdf($order);
+        } catch (\Throwable $e) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $e->getMessage()], 422)
+                : back()->with('error', $e->getMessage());
+        }
+
+        $order->increment('label_print_count');
+        $order->forceFill(['label_last_printed_at' => now()])->save();
+
+        \App\Models\AuditLog::create([
+            'user_id' => $user->id,
+            'action' => 'print_shipping_label',
+            'table_name' => 'orders',
+            'record_id' => $order->id,
+            'new_values' => [
+                'store_id' => $order->store_id,
+                'courier_id' => $order->courier_id,
+                'no_pesanan' => $order->no_pesanan,
+                'label_print_count' => (int) $order->fresh()->label_print_count,
+            ],
+        ]);
+
+        $fullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($relativePath);
+        $filename = preg_replace('/[^A-Za-z0-9\-_]/', '_', $order->no_pesanan) . '.pdf';
+
+        return response()->download($fullPath, $filename);
+    }
+
+    public function downloadBatchLabels(
+        Request $request,
+        \App\Services\Marketplace\ShippingLabelService $shippingLabelService
+    ): \Symfony\Component\HttpFoundation\BinaryFileResponse|\Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse {
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'order_ids.*' => ['integer', 'exists:orders,id'],
+            'paper_size' => ['nullable', 'string', 'in:' . implode(',', \App\Services\Marketplace\ShippingLabelService::SUPPORTED_PAPER_SIZES)],
+            'thermal_mode' => ['nullable', 'boolean'],
+            'allow_reprint' => ['nullable', 'boolean'],
+        ]);
+
+        $paperSize = $validated['paper_size'] ?? '100x150';
+        $thermalMode = (bool) ($validated['thermal_mode'] ?? false);
+        $allowReprint = (bool) ($validated['allow_reprint'] ?? false);
+
+        $orders = Order::query()
+            ->with(['store', 'courier'])
+            ->whereIn('id', $validated['order_ids'])
+            ->get();
+
+        $user = $request->user();
+        if ($user->role === 'cs') {
+            $allowedStoreIds = $user->accessibleStoreIds();
+            $hasUnauthorizedOrder = $orders->contains(fn (Order $order) => ! in_array((int) $order->store_id, $allowedStoreIds, true));
+            if ($hasUnauthorizedOrder) {
+                abort(403, 'Anda tidak memiliki akses ke toko pada sebagian order yang dipilih.');
+            }
+        }
+
+        if ($orders->pluck('store_id')->unique()->count() > 1) {
+            $message = 'Bulk Print Resi hanya dapat dilakukan untuk 1 toko dalam satu batch.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : back()->with('error', $message);
+        }
+
+        if ($orders->pluck('courier_id')->unique()->count() > 1) {
+            $message = 'Bulk Print Resi hanya dapat dilakukan untuk 1 ekspedisi dalam satu batch.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : back()->with('error', $message);
+        }
+
+        $reprintOrders = $orders->filter(fn (Order $order) => (int) $order->label_print_count > 0 && ! $order->label_locked);
+        if ($reprintOrders->isNotEmpty() && ! $allowReprint) {
+            $message = 'Sebagian order sudah pernah dicetak. Konfirmasi cetak ulang diperlukan.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'requires_reprint_confirmation' => true,
+                    'message' => $message,
+                    'reprint_orders' => $reprintOrders->map(fn (Order $order) => [
+                        'id' => $order->id,
+                        'no_pesanan' => $order->no_pesanan,
+                        'label_print_count' => (int) $order->label_print_count,
+                        'label_last_printed_at' => $order->label_last_printed_at?->toIso8601String(),
+                    ])->values()->all(),
+                ], 409);
+            }
+
+            return back()->with('error', $message);
+        }
+
+        $result = $shippingLabelService->createBatchLabelZip($orders, $paperSize, $thermalMode);
+
+        if ($result['count'] === 0) {
+            if (file_exists($result['zip_path'])) {
+                @unlink($result['zip_path']);
+            }
+
+            $message = 'Tidak ada label PDF yang berhasil diunduh.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message, 'errors' => $result['errors']], 422)
+                : back()->with('error', $message);
+        }
+
+        $printedOrderIds = $result['printed_order_ids'] ?? [];
+        if ($printedOrderIds !== []) {
+            $now = now();
+            Order::query()
+                ->whereIn('id', $printedOrderIds)
+                ->update([
+                    'label_print_count' => \Illuminate\Support\Facades\DB::raw('COALESCE(label_print_count, 0) + 1'),
+                    'label_last_printed_at' => $now,
+                ]);
+        }
+
+        $firstOrder = $orders->first();
+        \App\Models\AuditLog::create([
+            'user_id' => $user->id,
+            'action' => 'bulk_print_shipping_labels',
+            'table_name' => 'orders',
+            'record_id' => $firstOrder?->store_id,
+            'new_values' => [
+                'store_id' => $firstOrder?->store_id,
+                'courier_id' => $firstOrder?->courier_id,
+                'courier_name' => $firstOrder?->courier?->nama_ekspedisi,
+                'paper_size' => $result['paper_size'] ?? $paperSize,
+                'thermal_mode' => $result['thermal_mode'] ?? $thermalMode,
+                'reprint_confirmed' => $allowReprint && $reprintOrders->isNotEmpty(),
+                'order_count' => $result['count'],
+                'order_ids' => $printedOrderIds,
+            ],
+        ]);
+
+        return response()->download(
+            $result['zip_path'],
+            'batch-labels-' . ($result['paper_size'] ?? $paperSize) . '-' . now()->format('Ymd-His') . '.zip'
+        )->deleteFileAfterSend(true);
+    }
+
+    public function arrangeShipment(Request $request, Order $order): \Illuminate\Http\JsonResponse
+    {
+        $user = $request->user();
+        $isAdmin = $user->isAdmin();
+
+        if (! $isAdmin) {
+            $hasStoreAccess = $user->userStores()->where('store_id', $order->store_id)->exists();
+            if (! $hasStoreAccess) {
+                return response()->json([
+                    'status' => 'forbidden',
+                    'message' => 'Anda tidak memiliki akses ke toko untuk pesanan ini.',
+                ], 403);
+            }
+        }
+
+        $store = $order->store;
+        $syncMode = $store?->sync_mode ?? 'manual_only';
+
+        if (! in_array($syncMode, ['hybrid_fallback', 'api_active'], true) || ! ($store?->allow_api_arrange_shipment ?? false)) {
+            return response()->json([
+                'status' => 'disabled',
+                'message' => 'Atur Pengiriman (API) tidak aktif untuk toko ini. Penerimaan awal & atur kirim masih di Seller Centre.',
+            ], 422);
+        }
+
+        $lock = \Illuminate\Support\Facades\Cache::lock("arrange_shipment:order:{$order->id}", 15);
+        if (! $lock->get()) {
+            return response()->json([
+                'status' => 'locked',
+                'message' => 'Permintaan Atur Pengiriman untuk pesanan ini sedang diproses.',
+            ], 409);
+        }
+
+        try {
+            return response()->json([
+                'status' => 'not_implemented',
+                'message' => 'Konektor Atur Pengiriman (API) platform belum diaktifkan/disetujui.',
+            ], 501);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function bulkArrangeShipment(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'order_ids.*' => ['integer', 'exists:orders,id'],
+        ]);
+
+        $orders = Order::query()
+            ->with('store:id,name,platform,sync_mode,allow_api_arrange_shipment,allow_api_bulk_arrange_shipment')
+            ->whereIn('id', $validated['order_ids'])
+            ->get();
+
+        $user = $request->user();
+        if (! $user->isAdmin()) {
+            $allowedStoreIds = $user->userStores()->pluck('store_id')->all();
+            $hasUnauthorizedOrder = $orders->contains(fn (Order $order) => ! in_array($order->store_id, $allowedStoreIds, true));
+            if ($hasUnauthorizedOrder) {
+                return response()->json([
+                    'status' => 'forbidden',
+                    'message' => 'Anda tidak memiliki akses ke sebagian toko pada pesanan yang dipilih.',
+                ], 403);
+            }
+        }
+
+        $storeIds = $orders->pluck('store_id')->unique()->values();
+        if ($storeIds->count() !== 1) {
+            return response()->json([
+                'status' => 'mixed_stores',
+                'message' => 'Bulk Atur Pengiriman (API) hanya boleh untuk pesanan dari 1 toko yang sama.',
+            ], 422);
+        }
+
+        $store = $orders->first()?->store;
+        $syncMode = $store?->sync_mode ?? 'manual_only';
+        if (
+            ! in_array($syncMode, ['hybrid_fallback', 'api_active'], true)
+            || ! ($store?->allow_api_arrange_shipment ?? false)
+            || ! ($store?->allow_api_bulk_arrange_shipment ?? false)
+        ) {
+            return response()->json([
+                'status' => 'disabled',
+                'message' => 'Bulk Atur Pengiriman (API) tidak aktif untuk toko ini.',
+            ], 422);
+        }
+
+        $hasInvalidOrder = $orders->contains(function (Order $order): bool {
+            return $order->status_pesanan === 'dibatalkan'
+                || $order->marketplace_status === 'CANCELLED'
+                || (bool) $order->label_locked;
+        });
+
+        if ($hasInvalidOrder) {
+            return response()->json([
+                'status' => 'invalid_orders',
+                'message' => 'Pesanan yang dibatalkan atau label terkunci tidak dapat diproses dalam Bulk Atur Pengiriman (API).',
+            ], 422);
+        }
+
+        $batchLock = \Illuminate\Support\Facades\Cache::lock("bulk_arrange_shipment:store:{$store->id}", 15);
+        if (! $batchLock->get()) {
+            return response()->json([
+                'status' => 'locked',
+                'message' => 'Permintaan Bulk Atur Pengiriman untuk toko ini sedang diproses.',
+            ], 409);
+        }
+
+        $orderLocks = [];
+
+        try {
+            foreach ($orders as $order) {
+                $orderLock = \Illuminate\Support\Facades\Cache::lock("arrange_shipment:order:{$order->id}", 15);
+                if (! $orderLock->get()) {
+                    return response()->json([
+                        'status' => 'locked',
+                        'message' => "Pesanan {$order->no_pesanan} sedang diproses oleh permintaan Atur Pengiriman lain.",
+                    ], 409);
+                }
+                $orderLocks[] = $orderLock;
+            }
+
+            \App\Models\AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'bulk_arrange_shipment_not_implemented',
+                'table_name' => 'orders',
+                'record_id' => $store->id,
+                'new_values' => [
+                    'store_id' => $store->id,
+                    'order_ids' => $orders->pluck('id')->values()->all(),
+                ],
+            ]);
+
+            return response()->json([
+                'status' => 'not_implemented',
+                'message' => 'Konektor Bulk Atur Pengiriman (API) platform belum diaktifkan/disetujui.',
+            ], 501);
+        } finally {
+            foreach ($orderLocks as $orderLock) {
+                $orderLock->release();
+            }
+            $batchLock->release();
+        }
     }
 }

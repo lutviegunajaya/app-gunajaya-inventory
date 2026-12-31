@@ -26,7 +26,7 @@ class PollMarketplaceFallbackOrdersJob implements ShouldQueue
         return $hhmm >= $start && $hhmm <= $end;
     }
 
-    public function handle(): void
+    public function handle(\App\Services\AuditLogService $auditLog): void
     {
         if (self::isInMaintenanceWindow()) {
             return;
@@ -36,7 +36,7 @@ class PollMarketplaceFallbackOrdersJob implements ShouldQueue
 
         $stores = Store::query()
             ->where('is_active', true)
-            ->where('sync_mode', 'api_active')
+            ->whereIn('sync_mode', ['api_active', 'hybrid_fallback'])
             ->whereIn('platform', ['shopee', 'tiktok'])
             ->where(function ($q) use ($staleThreshold) {
                 $q->whereNull('last_synced_at')
@@ -45,7 +45,40 @@ class PollMarketplaceFallbackOrdersJob implements ShouldQueue
             ->get();
 
         foreach ($stores as $store) {
-            $store->update(['last_synced_at' => now('Asia/Jakarta')]);
+            $lock = \Illuminate\Support\Facades\Cache::lock("marketplace-poll-store-{$store->id}", 300);
+            if (! $lock->get()) {
+                continue;
+            }
+
+            try {
+                $pendingOrders = \App\Models\Order::query()
+                    ->where('store_id', $store->id)
+                    ->whereIn('status_pesanan', ['sedang_diproses', 'sedang_dikirim'])
+                    ->where(function ($q) {
+                        $q->whereNull('no_resi')->orWhere('no_resi', '');
+                    })
+                    ->orderByDesc('id')
+                    ->limit(50)
+                    ->get(['id', 'no_pesanan']);
+
+                foreach ($pendingOrders as $order) {
+                    SyncMarketplaceOrderJob::dispatch($store->id, $order->no_pesanan);
+                    SyncMarketplaceTrackingJob::dispatch($store->id, $order->no_pesanan);
+                }
+
+                $store->update(['last_synced_at' => now('Asia/Jakarta')]);
+            } catch (\Throwable $e) {
+                $auditLog->log(
+                    action: 'marketplace_poll_failed',
+                    tableName: 'stores',
+                    recordId: $store->id,
+                    oldValues: null,
+                    newValues: ['error' => mb_substr($e->getMessage(), 0, 300)],
+                    reason: 'WH-POLL: Gagal polling fallback order/resi marketplace',
+                );
+            } finally {
+                $lock->release();
+            }
         }
     }
 }

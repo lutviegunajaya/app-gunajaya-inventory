@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\UserStoreService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -71,16 +72,24 @@ class UserStoreController extends Controller
                     ? (int) now()->startOfDay()->diffInDays($store->auth_expire_at->startOfDay(), false)
                     : null;
 
+                $credentialsConfigured = $store->hasConfiguredPlatformCredentials();
+                $oauthConnected = $store->hasValidOauth();
+
                 return [
                     'id' => $store->id,
                     'name' => $store->name,
                     'platform' => $store->platform,
                     'is_active' => $store->is_active,
                     'sync_mode' => $store->sync_mode ?? 'manual_only',
+                    'allow_api_arrange_shipment' => (bool) $store->allow_api_arrange_shipment,
+                    'allow_api_bulk_arrange_shipment' => (bool) $store->allow_api_bulk_arrange_shipment,
+                    'credentials_configured' => $credentialsConfigured,
+                    'oauth_connected' => $oauthConnected,
+                    'can_enable_api_arrange_shipment' => $store->canEnableApiArrangeShipment(),
                     'auth_expire_at' => $store->auth_expire_at?->toIso8601String(),
                     'auth_expire_days_left' => $daysLeft,
                     'is_auth_expiring_soon' => $daysLeft !== null && $daysLeft <= $warningDays,
-                    'has_access_token' => ! empty($store->access_token),
+                    'has_access_token' => $oauthConnected,
                     'access_token_expires_at' => $store->access_token_expires_at?->toIso8601String(),
                     'last_webhook_at' => $latestWebhook?->created_at?->toIso8601String(),
                     'last_webhook_status' => $latestWebhook?->status,
@@ -225,6 +234,92 @@ class UserStoreController extends Controller
         ]);
 
         return back()->with('success', "Mode sinkronisasi {$store->name} diubah ke {$validated['sync_mode']}.");
+    }
+
+    public function toggleArrangeShipment(Request $request, Store $store): RedirectResponse
+    {
+        if (! in_array($store->platform, ['shopee', 'tiktok', 'tiktok_shop'], true) || ($store->sync_mode ?? 'manual_only') === 'manual_only') {
+            return back()->with('error', 'Atur Pengiriman (API) hanya tersedia untuk toko Shopee/TikTok dengan mode hybrid_fallback atau api_active.');
+        }
+
+        $validated = $request->validate([
+            'allow_api_arrange_shipment' => ['required', 'boolean'],
+        ]);
+
+        $oldValue = (bool) $store->allow_api_arrange_shipment;
+        $newValue = (bool) $validated['allow_api_arrange_shipment'];
+
+        if ($newValue && ! $store->canEnableApiArrangeShipment()) {
+            throw ValidationException::withMessages([
+                'allow_api_arrange_shipment' => 'Lengkapi kredensial .env & selesaikan OAuth toko terlebih dahulu sebelum mengaktifkan Atur Pengiriman (API).',
+            ]);
+        }
+
+        $oldBulkValue = (bool) $store->allow_api_bulk_arrange_shipment;
+
+        $updates = ['allow_api_arrange_shipment' => $newValue];
+        $oldAuditValues = ['allow_api_arrange_shipment' => $oldValue];
+        $newAuditValues = ['allow_api_arrange_shipment' => $newValue];
+
+        if (! $newValue && $oldBulkValue) {
+            $updates['allow_api_bulk_arrange_shipment'] = false;
+            $oldAuditValues['allow_api_bulk_arrange_shipment'] = true;
+            $newAuditValues['allow_api_bulk_arrange_shipment'] = false;
+        }
+
+        $store->update($updates);
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => 'store_arrange_shipment_toggled',
+            'table_name' => 'stores',
+            'record_id' => $store->id,
+            'old_values' => $oldAuditValues,
+            'new_values' => $newAuditValues,
+        ]);
+
+        $statusLabel = $newValue ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Atur Pengiriman (API) untuk {$store->name} {$statusLabel}.");
+    }
+
+    public function toggleBulkArrangeShipment(Request $request, Store $store): RedirectResponse
+    {
+        if (! in_array($store->platform, ['shopee', 'tiktok', 'tiktok_shop'], true) || ($store->sync_mode ?? 'manual_only') === 'manual_only') {
+            return back()->with('error', 'Bulk Atur Pengiriman (API) hanya tersedia untuk toko Shopee/TikTok dengan mode hybrid_fallback atau api_active.');
+        }
+
+        $validated = $request->validate([
+            'allow_api_bulk_arrange_shipment' => ['required', 'boolean'],
+        ]);
+
+        $oldValue = (bool) $store->allow_api_bulk_arrange_shipment;
+        $newValue = (bool) $validated['allow_api_bulk_arrange_shipment'];
+
+        if ($newValue && ! $store->canEnableApiArrangeShipment()) {
+            throw ValidationException::withMessages([
+                'allow_api_bulk_arrange_shipment' => 'Lengkapi kredensial .env & selesaikan OAuth toko terlebih dahulu sebelum mengaktifkan Bulk Atur Pengiriman (API).',
+            ]);
+        }
+
+        if ($newValue && ! (bool) $store->allow_api_arrange_shipment) {
+            return back()->with('error', 'Aktifkan Atur Pengiriman (API) terlebih dahulu sebelum mengaktifkan Bulk Atur Pengiriman (API).');
+        }
+
+        $store->update(['allow_api_bulk_arrange_shipment' => $newValue]);
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => 'store_bulk_arrange_shipment_toggled',
+            'table_name' => 'stores',
+            'record_id' => $store->id,
+            'old_values' => ['allow_api_bulk_arrange_shipment' => $oldValue],
+            'new_values' => ['allow_api_bulk_arrange_shipment' => $newValue],
+        ]);
+
+        $statusLabel = $newValue ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Bulk Atur Pengiriman (API) untuk {$store->name} {$statusLabel}.");
     }
 
     public function reauthorizeStore(Request $request, Store $store): RedirectResponse

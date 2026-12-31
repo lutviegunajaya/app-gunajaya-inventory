@@ -276,4 +276,99 @@ class MarketplaceOAuthSkeletonTest extends TestCase
             'record_id' => $store->id,
         ]);
     }
+
+    public function test_admin_authorize_redirects_to_shopee_and_tiktok_when_credentials_configured(): void
+    {
+        config()->set('marketplace.shopee.partner_id', '123456');
+        config()->set('marketplace.shopee.partner_key', 'test-partner-key');
+        config()->set('marketplace.shopee.base_url', 'https://partner.shopeemobile.com');
+        config()->set('marketplace.tiktok.app_key', 'tiktok-app-key');
+        config()->set('marketplace.tiktok.auth_url', 'https://auth.tiktok-shops.com');
+
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        $shopeeStore = Store::create([
+            'name' => 'Toko Shopee Live Auth',
+            'platform' => 'shopee',
+            'sync_mode' => 'hybrid_fallback',
+            'is_active' => true,
+        ]);
+
+        $shopeeResponse = $this->actingAs($admin)
+            ->get(route('admin.stores.oauth.authorize', $shopeeStore));
+
+        $shopeeResponse->assertRedirect();
+        $shopeeTarget = $shopeeResponse->headers->get('Location');
+        $this->assertStringStartsWith('https://partner.shopeemobile.com/api/v2/shop/auth_partner?', $shopeeTarget);
+        $this->assertStringContainsString('partner_id=123456', $shopeeTarget);
+        $this->assertStringContainsString('sign=', $shopeeTarget);
+        $this->assertStringContainsString('state=', $shopeeTarget);
+
+        $tiktokStore = Store::create([
+            'name' => 'Toko TikTok Live Auth',
+            'platform' => 'tiktok',
+            'sync_mode' => 'hybrid_fallback',
+            'is_active' => true,
+        ]);
+
+        $tiktokResponse = $this->actingAs($admin)
+            ->get(route('admin.stores.oauth.authorize', $tiktokStore));
+
+        $tiktokResponse->assertRedirect();
+        $tiktokTarget = $tiktokResponse->headers->get('Location');
+        $this->assertStringStartsWith('https://auth.tiktok-shops.com/oauth/authorize?', $tiktokTarget);
+        $this->assertStringContainsString('app_key=tiktok-app-key', $tiktokTarget);
+        $this->assertStringContainsString('state=', $tiktokTarget);
+
+        $tiktokShopStore = Store::create([
+            'name' => 'Toko TikTok Shop Alias',
+            'platform' => 'tiktok_shop',
+            'sync_mode' => 'hybrid_fallback',
+            'is_active' => true,
+        ]);
+
+        $tiktokShopResponse = $this->actingAs($admin)
+            ->get(route('admin.stores.oauth.authorize', $tiktokShopStore));
+
+        $tiktokShopResponse->assertRedirect();
+        $this->assertSame('tiktok', session('marketplace_oauth_state.platform'));
+    }
+
+    public function test_admin_callback_handles_marketplace_error_query_parameter_and_logs_audit(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $store = Store::create([
+            'name' => 'Toko Shopee Denied',
+            'platform' => 'shopee',
+            'sync_mode' => 'hybrid_fallback',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->withSession([
+                'marketplace_oauth_state' => [
+                    'state' => 'valid-state-denied',
+                    'store_id' => $store->id,
+                    'platform' => 'shopee',
+                    'user_id' => $admin->id,
+                    'expires_at' => now()->addMinutes(10)->timestamp,
+                ],
+            ])
+            ->get(route('admin.oauth.callback', [
+                'platform' => 'shopee',
+                'state' => 'valid-state-denied',
+                'error' => 'access_denied',
+                'error_description' => 'Seller cancelled authorization',
+            ]));
+
+        $response->assertRedirect(route('admin.users.index'));
+        $response->assertSessionHas('error');
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin->id,
+            'action' => 'store_oauth_callback_failed',
+            'table_name' => 'stores',
+            'record_id' => $store->id,
+        ]);
+    }
 }
